@@ -116,7 +116,7 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat radius=JBOClampedRadius(22, self.bounds.size);
+    CGFloat radius=JBOClampedRadius(24, self.bounds.size);
     self.layer.cornerRadius=radius;
     switch (self.edge) {
         case JBOGlassEdgeTop: self.layer.maskedCorners=kCALayerMinXMinYCorner|kCALayerMaxXMinYCorner; break;
@@ -180,17 +180,18 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
         _titleLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];
         _titleLabel.adjustsFontForContentSizeCategory=YES;
         _titleLabel.textColor=UIColor.labelColor;
-        _titleLabel.numberOfLines=1;
+        _titleLabel.numberOfLines=0;
+        _titleLabel.lineBreakMode=NSLineBreakByWordWrapping;
         [_card addSubview:_titleLabel];
         _subtitleLabel=[[UILabel alloc] initWithFrame:CGRectZero];
         _subtitleLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
         _subtitleLabel.adjustsFontForContentSizeCategory=YES;
         _subtitleLabel.textColor=UIColor.secondaryLabelColor;
-        _subtitleLabel.numberOfLines=1;
+        _subtitleLabel.numberOfLines=0;
+        _subtitleLabel.lineBreakMode=NSLineBreakByWordWrapping;
         [_card addSubview:_subtitleLabel];
         _pillLabel=[[UILabel alloc] initWithFrame:CGRectZero];
-        _pillLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
-        _pillLabel.adjustsFontForContentSizeCategory=YES;
+        _pillLabel.font=[UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
         _pillLabel.textColor=UIColor.secondaryLabelColor;
         _pillLabel.textAlignment=NSTextAlignmentCenter;
         _pillLabel.clipsToBounds=YES;
@@ -213,6 +214,7 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
     CGFloat h=self.contentView.bounds.size.height;
     _card.frame=CGRectMake(16, 0, MAX(0, w-32), h);
     CGFloat pad=16;
+    CGFloat cardW=CGRectGetMaxX(_card.bounds);
     CGFloat iconSide=MIN(self.iconMaxSide>0 ? self.iconMaxSide : 38, MAX(0, h-26));
     _iconView.frame=CGRectMake(pad, (h-iconSide)/2.0, iconSide, iconSide);
     _iconView.layer.cornerRadius=JBOClampedRadius(iconSide*0.28, _iconView.bounds.size);
@@ -224,30 +226,33 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
     }
     CGFloat right=pad;
     if (_chevronView.image) {
-        _chevronView.frame=CGRectMake(CGRectGetMaxX(_card.bounds)-pad-8, (h-16)/2.0, 8, 16);
+        _chevronView.frame=CGRectMake(cardW-pad-8, (h-16)/2.0, 8, 16);
         right=40;
     } else {
         _chevronView.frame=CGRectZero;
     }
     if (_pillLabel.text.length) {
         CGSize pill=[_pillLabel sizeThatFits:CGSizeMake(180, h)];
-        CGFloat pillH=MIN(24, MAX(0, h-20));
-        _pillLabel.frame=CGRectMake(CGRectGetMaxX(_card.bounds)-pad-pill.width-16, (h-pillH)/2.0, pill.width+16, pillH);
+        CGFloat pillH=MIN(26, MAX(0, h-20));
+        CGFloat pillW=ceil(pill.width)+18;
+        _pillLabel.frame=CGRectMake(cardW-pad-pillW, (h-pillH)/2.0, pillW, pillH);
         _pillLabel.layer.cornerRadius=JBOClampedRadius(pillH/2.0, _pillLabel.bounds.size);
-        _pillLabel.layer.borderColor=[UIColor.separatorColor colorWithAlphaComponent:0.55].CGColor;
-        right=MAX(right, 40);
+        right=MAX(right, pillW+26);
     } else {
         _pillLabel.frame=CGRectZero;
     }
-    CGFloat textW=MAX(0, CGRectGetMaxX(_card.bounds)-textX-pad-right);
-    if (_subtitleLabel.text.length) {
-        _titleLabel.frame=CGRectMake(textX, h/2.0-20, textW, 22);
-        _subtitleLabel.frame=CGRectMake(textX, h/2.0+3, textW, 17);
-    } else {
-        _titleLabel.frame=CGRectMake(textX, 0, textW, h);
-        _subtitleLabel.frame=CGRectZero;
-    }
-    _divider.frame=_divider.hidden ? CGRectZero : CGRectMake(textX, h-0.5, MAX(0, CGRectGetMaxX(_card.bounds)-textX-pad), 0.5);
+    CGFloat textW=MAX(0, cardW-textX-pad-right);
+    CGSize titleSize=[_titleLabel sizeThatFits:CGSizeMake(textW, 1000)];
+    CGFloat titleH=ceil(titleSize.height);
+    CGSize subSize=CGSizeZero;
+    if (_subtitleLabel.text.length) subSize=[_subtitleLabel sizeThatFits:CGSizeMake(textW, 1000)];
+    CGFloat subH=ceil(subSize.height);
+    CGFloat gap=(titleH>0 && subH>0) ? 3.0 : 0.0;
+    CGFloat total=titleH+gap+subH;
+    CGFloat y=MAX(6.0, (h-total)/2.0);
+    _titleLabel.frame=CGRectMake(textX, y, textW, titleH);
+    _subtitleLabel.frame=subH>0 ? CGRectMake(textX, y+titleH+gap, textW, subH) : CGRectZero;
+    _divider.frame=_divider.hidden ? CGRectZero : CGRectMake(textX, h-0.5, MAX(0, cardW-textX-pad), 0.5);
 }
 @end
 
@@ -302,11 +307,12 @@ static UIColor *JBOSettingsAccent(void) {
     return 1;
 }
 - (CGFloat)tableView:(UITableView *)table heightForRowAtIndexPath:(NSIndexPath *)path {
-    if (path.section==0) return 132;
-    if (path.section==1 || path.section==2) return 70;
-    return 58;
+    if (path.section==0) return 144;
+    if (path.section==1) return 76;
+    if (path.section==2) return 98;
+    return 64;
 }
-- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section { return section==0 ? 8 : 20; }
+- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section { return section==0 ? 8 : 24; }
 - (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section {
     if (section==1) return @"归类";
     if (section==2) return @"增强功能";
@@ -342,8 +348,16 @@ static UIColor *JBOSettingsAccent(void) {
     cell.iconView.tintColor=nil; cell.iconView.backgroundColor=UIColor.clearColor;
     cell.iconView.contentMode=UIViewContentModeScaleAspectFit;
     cell.titleLabel.text=nil; cell.subtitleLabel.text=nil; cell.pillLabel.text=nil;
-    cell.titleLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    cell.titleLabel.font=[[UIFontMetrics metricsForTextStyle:UIFontTextStyleBody]
+        scaledFontForFont:[UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]
+        compatibleWithTraitCollection:table.traitCollection];
     cell.titleLabel.textColor=UIColor.labelColor;
+    cell.subtitleLabel.font=[[UIFontMetrics metricsForTextStyle:UIFontTextStyleFootnote]
+        scaledFontForFont:[UIFont systemFontOfSize:13 weight:UIFontWeightRegular]
+        compatibleWithTraitCollection:table.traitCollection];
+    cell.subtitleLabel.textColor=UIColor.secondaryLabelColor;
+    cell.pillLabel.backgroundColor=UIColor.clearColor;
+    cell.pillLabel.layer.borderColor=[UIColor.separatorColor colorWithAlphaComponent:0.55].CGColor;
     cell.chevronView.image=nil; cell.accessoryView=nil;
     cell.selectionStyle=UITableViewCellSelectionStyleNone;
     cell.divider.hidden=YES;
@@ -367,24 +381,35 @@ static UIColor *JBOSettingsAccent(void) {
     JBOControls *controls=JBOControls.sharedControls;
     if (path.section==0) {
         JBOGlassCell *cell=[self jboCellForTable:table edge:JBOGlassEdgeSingle];
-        cell.iconMaxSide=54;
+        cell.iconMaxSide=60;
         cell.titleLabel.text=@"xx简化归类";
         cell.titleLabel.font=[[UIFontMetrics metricsForTextStyle:UIFontTextStyleTitle1]
-            scaledFontForFont:[UIFont systemFontOfSize:26 weight:UIFontWeightBold]
+            scaledFontForFont:[UIFont systemFontOfSize:28 weight:UIFontWeightBold]
             compatibleWithTraitCollection:table.traitCollection];
         cell.subtitleLabel.text=@"让设置井然有序 · 2.1.0";
-        cell.iconView.image=[self jboAsset:@"PackageIcon@3x.png" side:54];
-        cell.iconView.layer.cornerRadius=JBOClampedRadius(15, CGSizeMake(54,54));
-        cell.pillLabel.text=[self jboMasterOn] ? @"运行中" : @"已关闭";
-        cell.pillLabel.textColor=[self jboMasterOn] ? UIColor.systemGreenColor : UIColor.secondaryLabelColor;
+        cell.subtitleLabel.font=[[UIFontMetrics metricsForTextStyle:UIFontTextStyleSubheadline]
+            scaledFontForFont:[UIFont systemFontOfSize:15 weight:UIFontWeightRegular]
+            compatibleWithTraitCollection:table.traitCollection];
+        cell.iconView.image=[self jboAsset:@"PackageIcon@3x.png" side:60];
+        cell.iconView.layer.cornerRadius=JBOClampedRadius(16, CGSizeMake(60,60));
+        BOOL masterOn=[self jboMasterOn];
+        cell.pillLabel.text=masterOn ? @"运行中" : @"已关闭";
+        cell.pillLabel.textColor=masterOn ? UIColor.systemGreenColor : UIColor.secondaryLabelColor;
+        cell.pillLabel.backgroundColor=masterOn
+            ? [UIColor.systemGreenColor colorWithAlphaComponent:0.16]
+            : [UIColor.secondaryLabelColor colorWithAlphaComponent:0.12];
+        cell.pillLabel.layer.borderColor=(masterOn
+            ? [UIColor.systemGreenColor colorWithAlphaComponent:0.45]
+            : [UIColor.separatorColor colorWithAlphaComponent:0.55]).CGColor;
         return cell;
     }
     if (path.section==3) {
         JBOGlassCell *cell=[self jboCellForTable:table edge:JBOGlassEdgeSingle];
         cell.titleLabel.text=@"版本";
-        cell.subtitleLabel.text=nil;
+        cell.subtitleLabel.text=@"点击前往 GitHub 查看更新";
         cell.pillLabel.text=@"2.1.0";
         cell.pillLabel.textColor=UIColor.secondaryLabelColor;
+        cell.pillLabel.backgroundColor=[UIColor.secondaryLabelColor colorWithAlphaComponent:0.10];
         cell.chevronView.image=[UIImage systemImageNamed:@"chevron.right"];
         cell.selectionStyle=UITableViewCellSelectionStyleDefault;
         return cell;
@@ -397,24 +422,24 @@ static UIColor *JBOSettingsAccent(void) {
         cell.titleLabel.text=label;
         cell.divider.hidden=path.row==1;
         if (kind==JBOControlStorageUsage) {
-            cell.iconView.image=[self jboSymbol:@"internaldrive" pointSize:20];
+            cell.iconView.image=[self jboSymbol:@"internaldrive" pointSize:19];
             cell.iconView.tintColor=JBOSettingsAccent();
-            cell.iconView.backgroundColor=[JBOSettingsAccent() colorWithAlphaComponent:0.14];
+            cell.iconView.backgroundColor=[JBOSettingsAccent() colorWithAlphaComponent:0.16];
             cell.iconView.contentMode=UIViewContentModeCenter;
             cell.subtitleLabel.text=@"在「设置 › 通用」显示储存空间已用 / 总计";
         } else {
-            cell.iconView.image=[self jboSymbol:@"wifi" pointSize:20];
+            cell.iconView.image=[self jboSymbol:@"wifi" pointSize:19];
             cell.iconView.tintColor=UIColor.systemBlueColor;
-            cell.iconView.backgroundColor=[UIColor.systemBlueColor colorWithAlphaComponent:0.14];
+            cell.iconView.backgroundColor=[UIColor.systemBlueColor colorWithAlphaComponent:0.16];
             cell.iconView.contentMode=UIViewContentModeCenter;
-            cell.subtitleLabel.text=@"在当前 WiFi 名称前显示 WiFi 代际与信道";
+            cell.subtitleLabel.text=@"在 WiFi 名称下方显示代际与信道";
         }
         UISwitch *toggle=[UISwitch new]; toggle.tag=kind; toggle.on=[controls enabledForControl:kind];
         toggle.onTintColor=JBOSettingsAccent();
         toggle.accessibilityLabel=label;
         toggle.accessibilityHint=kind==JBOControlStorageUsage
             ? @"在通用页面显示储存空间已用和总容量"
-            : @"在当前无线局域网名称前显示 WiFi 代际与信道";
+            : @"在无线局域网名称下方显示 WiFi 代际与信道";
         [toggle addTarget:self action:@selector(jboSwitchChanged:) forControlEvents:UIControlEventValueChanged];
         cell.accessoryView=toggle; return cell;
     }

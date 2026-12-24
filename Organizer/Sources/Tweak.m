@@ -800,14 +800,16 @@ static void JBOUpdateRootCellDetail(UITableViewCell *cell, PSSpecifier *spec) {
                 wifiSmall.adjustsFontSizeToFitWidth = YES;
                 wifiSmall.minimumScaleFactor = 0.7;
                 wifiSmall.userInteractionEnabled = NO;
+                wifiSmall.isAccessibilityElement = YES;
                 [cell.contentView addSubview:wifiSmall];
             }
             wifiSmall.hidden = NO;
             wifiSmall.text = JBOWiFiPrefix;
+            wifiSmall.accessibilityLabel = JBOWiFiPrefix;
             CGFloat nameSize = detail.font.pointSize > 1.0 ? detail.font.pointSize : 17.0;
             wifiSmall.font = [UIFont systemFontOfSize:MAX(7.5, nameSize * 0.5) weight:UIFontWeightSemibold];
             wifiSmall.textColor = UIColor.secondaryLabelColor;
-            CGFloat right = JBORootAccessoryLeft(cell, w - 20.0);
+            CGFloat right = JBORootAccessoryLeft(cell, w - 4.0);
             CGFloat detailH = ceil(detail.font.lineHeight);
             if (detailH < 12.0) detailH = 20.5;
             CGSize sz = [wifiSmall sizeThatFits:CGSizeMake(220.0, 20.0)];
@@ -834,19 +836,21 @@ static void JBOUpdateRootCellDetail(UITableViewCell *cell, PSSpecifier *spec) {
         label.tag = JBORootDetailTag;
         label.backgroundColor = UIColor.clearColor;
         label.textAlignment = NSTextAlignmentRight;
-        label.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightRegular];
+        label.font = [UIFont systemFontOfSize:5.8 weight:UIFontWeightRegular];
         label.textColor = UIColor.secondaryLabelColor;
         label.numberOfLines = 1;
         label.adjustsFontSizeToFitWidth = YES;
         label.minimumScaleFactor = 0.7;
         label.userInteractionEnabled = NO;
+        label.isAccessibilityElement = YES;
         [cell.contentView addSubview:label];
     }
     label.hidden = NO;
     label.text = JBOStorageUsageValue();
+    label.accessibilityLabel = label.text;
 
     CGFloat left = 80.0;
-    CGFloat right = JBORootAccessoryLeft(cell, w - 20.0);
+    CGFloat right = JBORootAccessoryLeft(cell, w - 4.0);
     @try {
         UILabel *tl = cell.textLabel;
         if (tl && [tl isDescendantOfView:cell.contentView]) {
@@ -865,7 +869,7 @@ static void JBOUpdateRootCellDetail(UITableViewCell *cell, PSSpecifier *spec) {
     }
     CGSize sz = [label sizeThatFits:CGSizeMake(maxW, h)];
     CGFloat lw = MIN(maxW, sz.width + 1.0);
-    CGFloat lh = MIN(h, MAX(16.0, sz.height));
+    CGFloat lh = MIN(h, MAX(8.0, ceil(sz.height)));
     label.frame = CGRectMake(right - lw, (h - lh) / 2.0, lw, lh);
 }
 
