@@ -836,7 +836,7 @@ static void JBOUpdateRootCellDetail(UITableViewCell *cell, PSSpecifier *spec) {
         label.tag = JBORootDetailTag;
         label.backgroundColor = UIColor.clearColor;
         label.textAlignment = NSTextAlignmentRight;
-        label.font = [UIFont systemFontOfSize:5.8 weight:UIFontWeightRegular];
+        label.font = [UIFont systemFontOfSize:8.5 weight:UIFontWeightSemibold];
         label.textColor = UIColor.secondaryLabelColor;
         label.numberOfLines = 1;
         label.adjustsFontSizeToFitWidth = YES;
@@ -869,7 +869,7 @@ static void JBOUpdateRootCellDetail(UITableViewCell *cell, PSSpecifier *spec) {
     }
     CGSize sz = [label sizeThatFits:CGSizeMake(maxW, h)];
     CGFloat lw = MIN(maxW, sz.width + 1.0);
-    CGFloat lh = MIN(h, MAX(8.0, ceil(sz.height)));
+    CGFloat lh = MIN(h, MAX(9.0, ceil(sz.height)));
     label.frame = CGRectMake(right - lw, (h - lh) / 2.0, lw, lh);
 }
 
