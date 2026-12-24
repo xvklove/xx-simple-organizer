@@ -986,23 +986,28 @@ static void JBOHookedGeneralWillAppear(id self, SEL _cmd, BOOL animated) {
 - (BOOL)isOpen;
 @end
 
+static char JBONetworkSSIDKey;
 static NSString *JBONetworkSSID(id network) {
     if (!network) return nil;
+    id cached = objc_getAssociatedObject(network, &JBONetworkSSIDKey);
+    if ([cached isKindOfClass:NSString.class] && [(NSString *)cached length]) return (NSString *)cached;
+    NSString *result = nil;
     @try {
         if ([network respondsToSelector:@selector(ssid)]) {
             id s = [(JBOWFNetworkScanRecord *)network ssid];
-            if ([s isKindOfClass:NSString.class] && [(NSString *)s length]) return s;
+            if ([s isKindOfClass:NSString.class] && [(NSString *)s length]) result = s;
         }
-        if ([network respondsToSelector:@selector(SSID)]) {
+        if (!result.length && [network respondsToSelector:@selector(SSID)]) {
             id s = [(JBOWFNetworkScanRecord *)network SSID];
-            if ([s isKindOfClass:NSString.class] && [(NSString *)s length]) return s;
+            if ([s isKindOfClass:NSString.class] && [(NSString *)s length]) result = s;
         }
-        if ([network respondsToSelector:@selector(networkName)]) {
+        if (!result.length && [network respondsToSelector:@selector(networkName)]) {
             id s = [(JBOWFNetworkScanRecord *)network networkName];
-            if ([s isKindOfClass:NSString.class] && [(NSString *)s length]) return s;
+            if ([s isKindOfClass:NSString.class] && [(NSString *)s length]) result = s;
         }
     } @catch (NSException *e) {}
-    return nil;
+    if (result.length) objc_setAssociatedObject(network, &JBONetworkSSIDKey, result, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return result;
 }
 
 static BOOL JBONetworkIsOpen(id network) {
@@ -1124,6 +1129,13 @@ static NSString *JBOWiFiGenerationString(id network, unsigned int phy, unsigned 
     return nil;
 }
 
+static NSCache *JBOWiFiGenCache(void) {
+    static NSCache *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 128; });
+    return cache;
+}
+
 static char JBONetworkPrefixKey;
 static NSString *JBOPrefixForNetwork(id network) {
     if (!network) return nil;
@@ -1141,7 +1153,17 @@ static NSString *JBOPrefixForNetwork(id network) {
                 else if ([chObj respondsToSelector:@selector(unsignedLongLongValue)]) chNum = [(NSNumber *)chObj unsignedLongLongValue];
             }
         }
-        NSString *gen = JBOWiFiGenerationString(network, phy, chNum);
+        NSString *ssid = JBONetworkSSID(network);
+        NSString *genKey = [NSString stringWithFormat:@"%@|%u|%llu", ssid ?: @"", phy, chNum];
+        NSCache *genCache = JBOWiFiGenCache();
+        id genCached = [genCache objectForKey:genKey];
+        NSString *gen = nil;
+        if (genCached) {
+            gen = (genCached == NSNull.null) ? nil : (NSString *)genCached;
+        } else {
+            gen = JBOWiFiGenerationString(network, phy, chNum);
+            [genCache setObject:gen ?: NSNull.null forKey:genKey];
+        }
         BOOL zh = JBOIsChineseLocale();
         NSMutableString *p = [NSMutableString string];
         if (gen.length) [p appendString:gen];
@@ -1159,6 +1181,9 @@ static NSString *JBOPrefixForNetwork(id network) {
 }
 
 static void JBORefreshWiFiPasswordsAsync(BOOL force);
+static void JBOInvalidatePasswordCache(void);
+static void JBOPrewarmQRForCurrentNetwork(void);
+static void JBOResetQRPrewarm(void);
 
 static void JBOUpdateWiFiFromNetwork(id network) {
     NSString *ssid = nil;
@@ -1184,7 +1209,10 @@ static void JBOUpdateWiFiFromNetwork(id network) {
     JBOWiFiCurrentSSID = ssid;
     JBOWiFiPrefix = prefix;
     JBOWiFiSecurityMode = securityMode;
-    if (ssid.length) JBORefreshWiFiPasswordsAsync(NO);
+    if (ssid.length) {
+        JBORefreshWiFiPasswordsAsync(NO);
+        JBOPrewarmQRForCurrentNetwork();
+    }
 }
 
 static void JBORefreshWiFiPasswordsAsync(BOOL force) {
@@ -1211,6 +1239,11 @@ static void JBORefreshWiFiPasswordsAsync(BOOL force) {
             if (r == pid || (r < 0 && errno == ECHILD)) break;
             usleep(100 * 1000);
         }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            JBOInvalidatePasswordCache();
+            JBOResetQRPrewarm();
+            JBOPrewarmQRForCurrentNetwork();
+        });
     });
 }
 
@@ -1221,21 +1254,34 @@ static NSString *JBOWiFiPasswordsPath(void) {
 static NSDictionary *JBOPasswordCache = nil;
 static NSTimeInterval JBOPasswordCacheTime = 0;
 
+static NSLock *JBOPasswordLock(void) {
+    static NSLock *lock;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ lock = [NSLock new]; });
+    return lock;
+}
+
 static void JBOInvalidatePasswordCache(void) {
+    NSLock *lock = JBOPasswordLock();
+    [lock lock];
     JBOPasswordCache = nil;
     JBOPasswordCacheTime = 0;
+    [lock unlock];
 }
 
 static NSString *JBOWiFiPasswordForSSID(NSString *ssid) {
     if (!ssid.length) return nil;
+    NSLock *lock = JBOPasswordLock();
+    [lock lock];
     NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
-    if (!JBOPasswordCache || now - JBOPasswordCacheTime > 2.0) {
+    if (!JBOPasswordCache || now - JBOPasswordCacheTime > 60.0) {
         JBOPasswordCache = [NSDictionary dictionaryWithContentsOfFile:JBOWiFiPasswordsPath()];
         JBOPasswordCacheTime = now;
     }
-    if (![JBOPasswordCache isKindOfClass:NSDictionary.class]) return nil;
-    id value = JBOPasswordCache[ssid];
-    return [value isKindOfClass:NSString.class] ? value : nil;
+    id value = [JBOPasswordCache isKindOfClass:NSDictionary.class] ? JBOPasswordCache[ssid] : nil;
+    NSString *result = [value isKindOfClass:NSString.class] ? value : nil;
+    [lock unlock];
+    return result;
 }
 
 static void JBOSpawnWiFiHelperDumpSync(void) {
@@ -1278,6 +1324,40 @@ static NSString *JBOQRPayload(NSString *ssid, NSString *password, NSInteger secu
             type, JBOQREscape(ssid ?: @""), JBOQREscape(password ?: @"")];
 }
 
+static NSCache *JBOQRBaseCache(void) {
+    static NSCache *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 16; });
+    return cache;
+}
+
+static CIContext *JBOQRContext(void) {
+    static CIContext *context;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ context = [CIContext contextWithOptions:nil]; });
+    return context;
+}
+
+static UIImage *JBOQRBaseImageForPayload(NSString *payload) {
+    if (!payload.length) return nil;
+    NSCache *baseCache = JBOQRBaseCache();
+    UIImage *base = [baseCache objectForKey:payload];
+    if (base) return base;
+    NSData *data = [payload dataUsingEncoding:NSUTF8StringEncoding];
+    CIFilter *filter = [CIFilter filterWithName:@"CIQRCodeGenerator"];
+    if (!filter) return nil;
+    [filter setValue:data forKey:@"inputMessage"];
+    [filter setValue:@"M" forKey:@"inputCorrectionLevel"];
+    CIImage *ci = filter.outputImage;
+    if (!ci) return nil;
+    CGImageRef cg = [JBOQRContext() createCGImage:ci fromRect:ci.extent];
+    if (!cg) return nil;
+    base = [UIImage imageWithCGImage:cg scale:1.0 orientation:UIImageOrientationUp];
+    CGImageRelease(cg);
+    if (base) [baseCache setObject:base forKey:payload];
+    return base;
+}
+
 static UIImage *JBOQRImageForPayload(NSString *payload, CGFloat size) {
     if (!payload.length || size < 4) return nil;
     static NSCache *cache;
@@ -1286,18 +1366,8 @@ static UIImage *JBOQRImageForPayload(NSString *payload, CGFloat size) {
     NSString *cacheKey = [NSString stringWithFormat:@"%.0f|%@", size, payload];
     UIImage *cachedImage = [cache objectForKey:cacheKey];
     if (cachedImage) return cachedImage;
-    NSData *data = [payload dataUsingEncoding:NSUTF8StringEncoding];
-    CIFilter *filter = [CIFilter filterWithName:@"CIQRCodeGenerator"];
-    if (!filter) return nil;
-    [filter setValue:data forKey:@"inputMessage"];
-    [filter setValue:@"M" forKey:@"inputCorrectionLevel"];
-    CIImage *ci = filter.outputImage;
-    if (!ci) return nil;
-    CIContext *context = [CIContext contextWithOptions:nil];
-    CGImageRef cg = [context createCGImage:ci fromRect:ci.extent];
-    if (!cg) return nil;
-    UIImage *raw = [UIImage imageWithCGImage:cg scale:1.0 orientation:UIImageOrientationUp];
-    CGImageRelease(cg);
+    UIImage *raw = JBOQRBaseImageForPayload(payload);
+    if (!raw) return nil;
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(size, size)];
     UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         [[UIColor whiteColor] setFill];
@@ -1309,6 +1379,27 @@ static UIImage *JBOQRImageForPayload(NSString *payload, CGFloat size) {
     }];
     if (image) [cache setObject:image forKey:cacheKey];
     return image;
+}
+
+static NSString *JBOLastQRPrewarmKey = nil;
+
+static void JBOResetQRPrewarm(void) {
+    JBOLastQRPrewarmKey = nil;
+}
+
+static void JBOPrewarmQRForCurrentNetwork(void) {
+    if (!NSThread.isMainThread) return;
+    NSString *ssid = JBOWiFiCurrentSSID;
+    if (!ssid.length) return;
+    NSInteger mode = JBOWiFiSecurityMode;
+    NSString *pass = JBOWiFiPasswordForSSID(ssid);
+    if (!pass.length && mode != 0) return;
+    NSString *payload = JBOQRPayload(ssid, pass ?: @"", mode);
+    if (!payload.length || [JBOLastQRPrewarmKey isEqualToString:payload]) return;
+    JBOLastQRPrewarmKey = [payload copy];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        JBOQRBaseImageForPayload(payload);
+    });
 }
 
 @interface JBOWiFiQRViewController : UIViewController
@@ -1437,6 +1528,8 @@ static UIImage *JBOQRImageForPayload(NSString *payload, CGFloat size) {
             pass = JBOWiFiPasswordForSSID(ssid);
         }
         NSString *finalPass = pass ?: @"";
+        NSString *payload = JBOQRPayload(ssid, finalPass, mode);
+        if (finalPass.length || mode == 0) JBOQRBaseImageForPayload(payload);
         dispatch_async(dispatch_get_main_queue(), ^{
             if (mode != 0 && !finalPass.length) {
                 UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"未能读取 WiFi 密码"
@@ -1447,7 +1540,7 @@ static UIImage *JBOQRImageForPayload(NSString *payload, CGFloat size) {
             }
             JBOWiFiQRViewController *vc = [JBOWiFiQRViewController new];
             vc.ssid = ssid;
-            vc.payload = JBOQRPayload(ssid, finalPass, mode);
+            vc.payload = payload;
             vc.modalPresentationStyle = UIModalPresentationOverFullScreen;
             vc.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
             [host presentViewController:vc animated:YES completion:nil];
@@ -1517,14 +1610,17 @@ static void JBOUpdateSmallQRForCell(id cell) {
             [c.contentView addSubview:small];
         }
         small.hidden = NO;
-        small.text = prefix;
         CGFloat nameSize = 17.0;
         if ([nameView isKindOfClass:UILabel.class]) {
             UILabel *nl = (UILabel *)nameView;
             if (nl.font.pointSize > 1.0) nameSize = nl.font.pointSize;
         }
-        small.font = [UIFont systemFontOfSize:MAX(7.5, nameSize * 0.5) weight:UIFontWeightSemibold];
-        small.textColor = UIColor.secondaryLabelColor;
+        CGFloat targetFontSize = MAX(7.5, nameSize * 0.5);
+        if (![small.text isEqualToString:prefix] || fabs(small.font.pointSize - targetFontSize) > 0.01) {
+            small.text = prefix;
+            small.font = [UIFont systemFontOfSize:targetFontSize weight:UIFontWeightSemibold];
+            small.textColor = UIColor.secondaryLabelColor;
+        }
 
         CGFloat right = w - 6.0;
         if (lock && lock.superview && !lock.hidden && lock.bounds.size.width > 0) {
@@ -1631,6 +1727,35 @@ static void JBOHookedCellSetTitle(id self, SEL _cmd, NSString *title) {
     } @catch (NSException *e) {}
 }
 
+static char JBOWiFiNetworkMapKey;
+static id JBONetworkForTitle(id controller, NSString *title) {
+    if (!title.length) return nil;
+    id all = nil;
+    @try { all = [controller valueForKey:@"allNetworks"]; } @catch (NSException *e) {}
+    NSArray *allArr = [all isKindOfClass:NSArray.class] ? (NSArray *)all : nil;
+    NSDictionary *cached = objc_getAssociatedObject(controller, &JBOWiFiNetworkMapKey);
+    if (cached && allArr && cached[@"array"] == allArr &&
+        [cached[@"count"] unsignedIntegerValue] == allArr.count) {
+        return cached[@"map"][title];
+    }
+    NSMutableDictionary *map = [NSMutableDictionary dictionary];
+    for (NSString *key in @[@"allNetworks", @"infraNetworks", @"knownNetworks", @"popularNetworks", @"unconfiguredNetworks", @"adhocNetworks"]) {
+        @try {
+            id arr = [controller valueForKey:key];
+            if (![arr isKindOfClass:NSArray.class]) continue;
+            for (id n in (NSArray *)arr) {
+                NSString *s = JBONetworkSSID(n);
+                if (s.length && !map[s]) map[s] = n;
+            }
+        } @catch (NSException *e) {}
+    }
+    if (allArr) {
+        NSDictionary *wrapper = @{@"array": allArr, @"count": @(allArr.count), @"map": map};
+        objc_setAssociatedObject(controller, &JBOWiFiNetworkMapKey, wrapper, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return map[title];
+}
+
 static UITableViewCell *(*JBOOrigWiFiCellForRow)(id, SEL, UITableView *, NSIndexPath *) = NULL;
 static UITableViewCell *JBOHookedWiFiCellForRow(id self, SEL _cmd, UITableView *table, NSIndexPath *path) {
     UITableViewCell *cell = JBOOrigWiFiCellForRow ? JBOOrigWiFiCellForRow(self, _cmd, table, path) : nil;
@@ -1648,19 +1773,7 @@ static UITableViewCell *JBOHookedWiFiCellForRow(id self, SEL _cmd, UITableView *
         if (!title.length) {
             @try { title = [(UITableViewCell *)cell textLabel].text; } @catch (NSException *e) {}
         }
-        if (!net && title.length) {
-            for (NSString *key in @[@"allNetworks", @"infraNetworks", @"knownNetworks", @"popularNetworks", @"unconfiguredNetworks", @"adhocNetworks"]) {
-                @try {
-                    id arr = [self valueForKey:key];
-                    if (![arr isKindOfClass:NSArray.class]) continue;
-                    for (id n in (NSArray *)arr) {
-                        NSString *s = JBONetworkSSID(n);
-                        if (s.length && [s isEqualToString:title]) { net = n; break; }
-                    }
-                } @catch (NSException *e) {}
-                if (net) break;
-            }
-        }
+        if (!net && title.length) net = JBONetworkForTitle(self, title);
         NSString *prefix = net ? JBOPrefixForNetwork(net) : nil;
         BOOL isCurrent = NO;
         if (net && JBOWiFiCurrentSSID.length) {
