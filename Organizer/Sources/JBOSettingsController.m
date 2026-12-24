@@ -11,8 +11,20 @@ static CGFloat JBOClampedRadius(CGFloat radius, CGSize size) {
     return MAX(0, MIN(radius, limit));
 }
 
-static UIColor *JBOGlassFill(BOOL dark) {
-    return dark ? [UIColor colorWithWhite:1 alpha:0.07] : [UIColor colorWithWhite:1 alpha:0.62];
+static UIColor *JBONeonCyan(void) {
+    return [UIColor colorWithRed:0.0 green:0.88 blue:1.0 alpha:1.0];
+}
+static UIColor *JBONeonPurple(void) {
+    return [UIColor colorWithRed:0.58 green:0.35 blue:1.0 alpha:1.0];
+}
+static UIColor *JBONeonGreen(void) {
+    return [UIColor colorWithRed:0.25 green:1.0 blue:0.55 alpha:1.0];
+}
+static UIColor *JBOTextPrimary(void) {
+    return [UIColor colorWithRed:0.94 green:0.97 blue:1.0 alpha:1.0];
+}
+static UIColor *JBOTextSecondary(void) {
+    return [UIColor colorWithRed:0.62 green:0.72 blue:0.86 alpha:1.0];
 }
 
 #pragma mark - backdrop
@@ -23,6 +35,7 @@ static UIColor *JBOGlassFill(BOOL dark) {
 @implementation JBOGlassBackdropView {
     CAGradientLayer *_base;
     CAGradientLayer *_glow;
+    CAGradientLayer *_glow2;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self=[super initWithFrame:frame])) {
@@ -37,6 +50,11 @@ static UIColor *JBOGlassFill(BOOL dark) {
         _glow.startPoint=CGPointMake(0.5,0.5);
         _glow.endPoint=CGPointMake(1,1);
         [self.layer addSublayer:_glow];
+        _glow2=[CAGradientLayer layer];
+        _glow2.type=kCAGradientLayerRadial;
+        _glow2.startPoint=CGPointMake(0.5,0.5);
+        _glow2.endPoint=CGPointMake(1,1);
+        [self.layer addSublayer:_glow2];
         [self jboApplyColors];
     }
     return self;
@@ -45,26 +63,20 @@ static UIColor *JBOGlassFill(BOOL dark) {
     [super layoutSubviews];
     _base.frame=self.bounds;
     CGFloat w=self.bounds.size.width, h=self.bounds.size.height;
-    _glow.frame=CGRectMake(-w*0.35, -h*0.3, w*1.5, h*1.1);
-}
-- (void)traitCollectionDidChange:(UITraitCollection *)previous {
-    [super traitCollectionDidChange:previous];
-    if (previous.userInterfaceStyle!=self.traitCollection.userInterfaceStyle) [self jboApplyColors];
+    _glow.frame=CGRectMake(w*0.30, -h*0.22, w*1.05, h*0.80);
+    _glow2.frame=CGRectMake(-w*0.45, h*0.42, w*1.10, h*0.85);
 }
 - (void)jboApplyColors {
-    BOOL dark=self.traitCollection.userInterfaceStyle==UIUserInterfaceStyleDark;
-    _base.colors=dark
-        ? @[(id)[UIColor colorWithRed:0.03 green:0.08 blue:0.11 alpha:1].CGColor,
-            (id)[UIColor colorWithRed:0.04 green:0.14 blue:0.16 alpha:1].CGColor,
-            (id)[UIColor colorWithRed:0.03 green:0.05 blue:0.10 alpha:1].CGColor]
-        : @[(id)[UIColor colorWithRed:0.90 green:0.99 blue:0.97 alpha:1].CGColor,
-            (id)[UIColor colorWithRed:0.90 green:0.96 blue:1 alpha:1].CGColor,
-            (id)[UIColor colorWithRed:0.97 green:0.99 blue:1 alpha:1].CGColor];
+    _base.colors=@[(id)[UIColor colorWithRed:0.015 green:0.025 blue:0.055 alpha:1].CGColor,
+        (id)[UIColor colorWithRed:0.035 green:0.055 blue:0.13 alpha:1].CGColor,
+        (id)[UIColor colorWithRed:0.025 green:0.02 blue:0.075 alpha:1].CGColor];
     _base.locations=@[@0,@0.55,@1];
-    _glow.colors=dark
-        ? @[(id)[UIColor colorWithRed:0.15 green:0.80 blue:0.72 alpha:0.34].CGColor,(id)[UIColor clearColor].CGColor]
-        : @[(id)[UIColor colorWithRed:0.20 green:0.82 blue:0.76 alpha:0.24].CGColor,(id)[UIColor clearColor].CGColor];
+    _glow.colors=@[(id)[UIColor colorWithRed:0.0 green:0.82 blue:1.0 alpha:0.30].CGColor,
+        (id)[UIColor clearColor].CGColor];
     _glow.locations=@[@0,@1];
+    _glow2.colors=@[(id)[UIColor colorWithRed:0.50 green:0.28 blue:1.0 alpha:0.26].CGColor,
+        (id)[UIColor clearColor].CGColor];
+    _glow2.locations=@[@0,@1];
 }
 @end
 
@@ -139,13 +151,12 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
     if (previous.userInterfaceStyle!=self.traitCollection.userInterfaceStyle) [self jboApplyColors];
 }
 - (void)jboApplyColors {
-    BOOL dark=self.traitCollection.userInterfaceStyle==UIUserInterfaceStyleDark;
-    self.backgroundColor=JBOGlassFill(dark);
-    _sheen.colors=dark
-        ? @[(id)[UIColor colorWithWhite:1 alpha:0.13].CGColor,(id)[UIColor clearColor].CGColor]
-        : @[(id)[UIColor colorWithWhite:1 alpha:0.62].CGColor,(id)[UIColor clearColor].CGColor];
+    self.backgroundColor=[UIColor colorWithRed:0.045 green:0.075 blue:0.145 alpha:0.94];
+    _sheen.colors=@[(id)[UIColor colorWithRed:0.0 green:0.85 blue:1.0 alpha:0.17].CGColor,
+        (id)[UIColor clearColor].CGColor];
     _sheen.locations=@[@0,@1];
-    _stroke.strokeColor=(dark ? [UIColor colorWithWhite:1 alpha:0.16] : [UIColor colorWithWhite:1 alpha:0.78]).CGColor;
+    _stroke.strokeColor=[UIColor colorWithRed:0.0 green:0.88 blue:1.0 alpha:0.42].CGColor;
+    _stroke.lineWidth=1.0;
 }
 @end
 
@@ -179,20 +190,20 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
         _titleLabel=[[UILabel alloc] initWithFrame:CGRectZero];
         _titleLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];
         _titleLabel.adjustsFontForContentSizeCategory=YES;
-        _titleLabel.textColor=UIColor.labelColor;
+        _titleLabel.textColor=JBOTextPrimary();
         _titleLabel.numberOfLines=0;
         _titleLabel.lineBreakMode=NSLineBreakByWordWrapping;
         [_card addSubview:_titleLabel];
         _subtitleLabel=[[UILabel alloc] initWithFrame:CGRectZero];
         _subtitleLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
         _subtitleLabel.adjustsFontForContentSizeCategory=YES;
-        _subtitleLabel.textColor=UIColor.secondaryLabelColor;
+        _subtitleLabel.textColor=JBOTextSecondary();
         _subtitleLabel.numberOfLines=0;
         _subtitleLabel.lineBreakMode=NSLineBreakByWordWrapping;
         [_card addSubview:_subtitleLabel];
         _pillLabel=[[UILabel alloc] initWithFrame:CGRectZero];
         _pillLabel.font=[UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
-        _pillLabel.textColor=UIColor.secondaryLabelColor;
+        _pillLabel.textColor=JBONeonCyan();
         _pillLabel.textAlignment=NSTextAlignmentCenter;
         _pillLabel.clipsToBounds=YES;
         _pillLabel.layer.cornerCurve=kCACornerCurveContinuous;
@@ -203,7 +214,7 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
         _chevronView.contentMode=UIViewContentModeCenter;
         [_card addSubview:_chevronView];
         _divider=[[UIView alloc] initWithFrame:CGRectZero];
-        _divider.backgroundColor=UIColor.separatorColor;
+        _divider.backgroundColor=[JBONeonCyan() colorWithAlphaComponent:0.16];
         [_card addSubview:_divider];
     }
     return self;
@@ -259,7 +270,7 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
 #pragma mark - controller
 
 static UIColor *JBOSettingsAccent(void) {
-    return [UIColor colorWithRed:0.00 green:0.68 blue:0.64 alpha:1.0];
+    return JBONeonCyan();
 }
 
 @interface JBOSettingsController () <UITableViewDataSource,UITableViewDelegate>
@@ -277,6 +288,7 @@ static UIColor *JBOSettingsAccent(void) {
     self.jboTable.separatorStyle=UITableViewCellSeparatorStyleNone;
     self.jboTable.tintColor=JBOSettingsAccent();
     self.jboTable.showsVerticalScrollIndicator=NO;
+    self.jboTable.indicatorStyle=UIScrollViewIndicatorStyleWhite;
     self.jboTable.contentInset=UIEdgeInsetsMake(4, 0, 24, 0);
     self.jboTable.backgroundView=[[JBOGlassBackdropView alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.view=self.jboTable;
@@ -326,7 +338,7 @@ static UIColor *JBOSettingsAccent(void) {
     if (![view isKindOfClass:UITableViewHeaderFooterView.class]) return;
     UITableViewHeaderFooterView *header=(UITableViewHeaderFooterView *)view;
     header.textLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
-    header.textLabel.textColor=JBOSettingsAccent();
+    header.textLabel.textColor=JBONeonCyan();
 }
 - (NSString *)tableView:(UITableView *)table titleForFooterInSection:(NSInteger)section {
     if (section==3) return @"iOS 15.0–17.3.1 · xx";
@@ -335,7 +347,7 @@ static UIColor *JBOSettingsAccent(void) {
 - (void)tableView:(UITableView *)table willDisplayFooterView:(UIView *)view forSection:(NSInteger)section {
     if (![view isKindOfClass:UITableViewHeaderFooterView.class]) return;
     UITableViewHeaderFooterView *footer=(UITableViewHeaderFooterView *)view;
-    footer.textLabel.textColor=UIColor.secondaryLabelColor;
+    footer.textLabel.textColor=JBOTextSecondary();
     footer.textLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
 }
 - (JBOGlassCell *)jboCellForTable:(UITableView *)table edge:(JBOGlassEdge)edge {
@@ -351,14 +363,14 @@ static UIColor *JBOSettingsAccent(void) {
     cell.titleLabel.font=[[UIFontMetrics metricsForTextStyle:UIFontTextStyleBody]
         scaledFontForFont:[UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]
         compatibleWithTraitCollection:table.traitCollection];
-    cell.titleLabel.textColor=UIColor.labelColor;
+    cell.titleLabel.textColor=JBOTextPrimary();
     cell.subtitleLabel.font=[[UIFontMetrics metricsForTextStyle:UIFontTextStyleFootnote]
         scaledFontForFont:[UIFont systemFontOfSize:13 weight:UIFontWeightRegular]
         compatibleWithTraitCollection:table.traitCollection];
-    cell.subtitleLabel.textColor=UIColor.secondaryLabelColor;
+    cell.subtitleLabel.textColor=JBOTextSecondary();
     cell.pillLabel.backgroundColor=UIColor.clearColor;
-    cell.pillLabel.layer.borderColor=[UIColor.separatorColor colorWithAlphaComponent:0.55].CGColor;
-    cell.chevronView.image=nil; cell.accessoryView=nil;
+    cell.pillLabel.layer.borderColor=[JBONeonCyan() colorWithAlphaComponent:0.35].CGColor;
+    cell.chevronView.image=nil; cell.chevronView.tintColor=JBOTextSecondary(); cell.accessoryView=nil;
     cell.selectionStyle=UITableViewCellSelectionStyleNone;
     cell.divider.hidden=YES;
     return cell;
@@ -394,13 +406,13 @@ static UIColor *JBOSettingsAccent(void) {
         cell.iconView.layer.cornerRadius=JBOClampedRadius(16, CGSizeMake(60,60));
         BOOL masterOn=[self jboMasterOn];
         cell.pillLabel.text=masterOn ? @"运行中" : @"已关闭";
-        cell.pillLabel.textColor=masterOn ? UIColor.systemGreenColor : UIColor.secondaryLabelColor;
+        cell.pillLabel.textColor=masterOn ? JBONeonGreen() : JBOTextSecondary();
         cell.pillLabel.backgroundColor=masterOn
-            ? [UIColor.systemGreenColor colorWithAlphaComponent:0.16]
-            : [UIColor.secondaryLabelColor colorWithAlphaComponent:0.12];
+            ? [JBONeonGreen() colorWithAlphaComponent:0.15]
+            : [JBOTextSecondary() colorWithAlphaComponent:0.12];
         cell.pillLabel.layer.borderColor=(masterOn
-            ? [UIColor.systemGreenColor colorWithAlphaComponent:0.45]
-            : [UIColor.separatorColor colorWithAlphaComponent:0.55]).CGColor;
+            ? [JBONeonGreen() colorWithAlphaComponent:0.5]
+            : [JBOTextSecondary() colorWithAlphaComponent:0.35]).CGColor;
         return cell;
     }
     if (path.section==3) {
@@ -408,9 +420,11 @@ static UIColor *JBOSettingsAccent(void) {
         cell.titleLabel.text=@"版本";
         cell.subtitleLabel.text=@"点击前往 GitHub 查看更新";
         cell.pillLabel.text=@"2.1.0";
-        cell.pillLabel.textColor=UIColor.secondaryLabelColor;
-        cell.pillLabel.backgroundColor=[UIColor.secondaryLabelColor colorWithAlphaComponent:0.10];
+        cell.pillLabel.textColor=JBONeonCyan();
+        cell.pillLabel.backgroundColor=[JBONeonCyan() colorWithAlphaComponent:0.10];
+        cell.pillLabel.layer.borderColor=[JBONeonCyan() colorWithAlphaComponent:0.4].CGColor;
         cell.chevronView.image=[UIImage systemImageNamed:@"chevron.right"];
+        cell.chevronView.tintColor=JBONeonCyan();
         cell.selectionStyle=UITableViewCellSelectionStyleDefault;
         return cell;
     }
@@ -429,8 +443,8 @@ static UIColor *JBOSettingsAccent(void) {
             cell.subtitleLabel.text=@"在「设置 › 通用」显示储存空间已用 / 总计";
         } else {
             cell.iconView.image=[self jboSymbol:@"wifi" pointSize:19];
-            cell.iconView.tintColor=UIColor.systemBlueColor;
-            cell.iconView.backgroundColor=[UIColor.systemBlueColor colorWithAlphaComponent:0.16];
+            cell.iconView.tintColor=JBONeonPurple();
+            cell.iconView.backgroundColor=[JBONeonPurple() colorWithAlphaComponent:0.18];
             cell.iconView.contentMode=UIViewContentModeCenter;
             cell.subtitleLabel.text=@"在 WiFi 名称下方显示代际与信道";
         }
@@ -459,7 +473,7 @@ static UIColor *JBOSettingsAccent(void) {
         cell.iconView.image=[self jboAsset:@"Apps@3x.png" side:36];
         cell.subtitleLabel.text=nil;
     }
-    if (kind!=JBOControlMaster && !controls.masterEnabled) cell.titleLabel.textColor=UIColor.secondaryLabelColor;
+    if (kind!=JBOControlMaster && !controls.masterEnabled) cell.titleLabel.textColor=JBOTextSecondary();
     UISwitch *toggle=[UISwitch new]; toggle.tag=kind; toggle.on=[controls enabledForControl:kind];
     toggle.onTintColor=JBOSettingsAccent();
     toggle.enabled=kind==JBOControlMaster || controls.masterEnabled;
