@@ -1392,13 +1392,14 @@ static void JBOPrewarmQRForCurrentNetwork(void) {
     NSString *ssid = JBOWiFiCurrentSSID;
     if (!ssid.length) return;
     NSInteger mode = JBOWiFiSecurityMode;
-    NSString *pass = JBOWiFiPasswordForSSID(ssid);
-    if (!pass.length && mode != 0) return;
-    NSString *payload = JBOQRPayload(ssid, pass ?: @"", mode);
-    if (!payload.length || [JBOLastQRPrewarmKey isEqualToString:payload]) return;
-    JBOLastQRPrewarmKey = [payload copy];
+    NSString *key = [NSString stringWithFormat:@"%@|%ld", ssid, (long)mode];
+    if ([JBOLastQRPrewarmKey isEqualToString:key]) return;
+    JBOLastQRPrewarmKey = [key copy];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-        JBOQRBaseImageForPayload(payload);
+        NSString *pass = JBOWiFiPasswordForSSID(ssid);
+        if (!pass.length && mode != 0) return;
+        NSString *payload = JBOQRPayload(ssid, pass ?: @"", mode);
+        if (payload.length) JBOQRBaseImageForPayload(payload);
     });
 }
 

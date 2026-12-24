@@ -24,7 +24,16 @@ static NSString *JBOHash(NSString *text) {
     for (NSUInteger i=0; i<sizeof(digest); i++) [s appendFormat:@"%02x", digest[i]];
     return s;
 }
+static UIImage *JBOReadOriginalIcon(PSSpecifier *s);
 @implementation JBOItem
+@synthesize originalIcon = _originalIcon;
+- (BOOL)jboShouldLazyLoadOriginalIcon { return YES; }
+- (UIImage *)originalIcon {
+    if (_originalIcon || !NSThread.isMainThread || !self.specifier || ![self jboShouldLazyLoadOriginalIcon]) return _originalIcon;
+    UIImage *icon = JBOReadOriginalIcon(self.specifier);
+    if (icon) _originalIcon = icon;
+    return _originalIcon;
+}
 @end
 
 static NSArray<NSString *> *JBOUniqueStrings(id value) {
@@ -354,6 +363,7 @@ static UIImage *JBOReadOriginalIcon(PSSpecifier *s) {
 @property(nonatomic,copy) NSString *appID;
 @end
 @implementation JBOApplicationItem
+- (BOOL)jboShouldLazyLoadOriginalIcon { return NO; }
 - (UIImage *)originalIcon {
     UIImage *cached=[super originalIcon];
     if (cached || !NSThread.isMainThread) return cached;
@@ -376,7 +386,6 @@ static UIImage *JBOReadOriginalIcon(PSSpecifier *s) {
 static JBOItem *JBOMakeItem(PSSpecifier *s, NSString *identity) {
     if (s.cellType!=PSLinkCell) return nil;
     JBOItem *i=[JBOItem new]; i.key=JBOHash(identity); i.originalName=s.name.length ? s.name : @"未命名插件"; i.specifier=s;
-    i.originalIcon=JBOReadOriginalIcon(s);
     return i;
 }
 static const void *JBOOriginIdentityKey = &JBOOriginIdentityKey;
