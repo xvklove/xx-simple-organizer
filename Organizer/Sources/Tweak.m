@@ -1435,7 +1435,10 @@ static void JBOPrewarmQRForCurrentNetwork(void) {
     name.numberOfLines = 1;
     name.lineBreakMode = NSLineBreakByTruncatingMiddle;
 
-    UIImage *qr = JBOQRImageForPayload(self.payload, 230);
+    UIImage *qr = nil;
+    if (self.payload.length && [JBOQRBaseCache() objectForKey:self.payload]) {
+        qr = JBOQRImageForPayload(self.payload, 230);
+    }
     UIImageView *qrView = [[UIImageView alloc] initWithImage:qr];
     qrView.contentMode = UIViewContentModeScaleAspectFit;
     qrView.backgroundColor = UIColor.whiteColor;
@@ -1446,6 +1449,13 @@ static void JBOPrewarmQRForCurrentNetwork(void) {
     qrView.accessibilityLabel = @"WiFi 连接二维码";
     [qrView.widthAnchor constraintEqualToConstant:230].active = YES;
     [qrView.heightAnchor constraintEqualToConstant:230].active = YES;
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    spinner.color = UIColor.systemGrayColor;
+    spinner.translatesAutoresizingMaskIntoConstraints = NO;
+    [qrView addSubview:spinner];
+    [spinner.centerXAnchor constraintEqualToAnchor:qrView.centerXAnchor].active = YES;
+    [spinner.centerYAnchor constraintEqualToAnchor:qrView.centerYAnchor].active = YES;
+    if (!qr) [spinner startAnimating]; else spinner.hidden = YES;
 
     UILabel *hint = [UILabel new];
     hint.text = @"用其他手机扫描二维码即可自动连接当前 WiFi";
@@ -1491,6 +1501,23 @@ static void JBOPrewarmQRForCurrentNetwork(void) {
         [hint.widthAnchor constraintEqualToAnchor:stack.widthAnchor],
         [close.widthAnchor constraintEqualToAnchor:stack.widthAnchor]
     ]];
+    if (!qr && self.payload.length) {
+        __weak typeof(self) weakSelf = self;
+        NSString *payload = self.payload;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            JBOQRBaseImageForPayload(payload);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                JBOWiFiQRViewController *host = weakSelf;
+                if (!host) return;
+                UIImage *image = JBOQRImageForPayload(host.payload, 230);
+                if (image) {
+                    qrView.image = image;
+                    [spinner stopAnimating];
+                    spinner.hidden = YES;
+                }
+            });
+        });
+    }
 }
 - (void)jboClose {
     [self dismissViewControllerAnimated:YES completion:nil];
@@ -1529,7 +1556,6 @@ static void JBOPrewarmQRForCurrentNetwork(void) {
         }
         NSString *finalPass = pass ?: @"";
         NSString *payload = JBOQRPayload(ssid, finalPass, mode);
-        if (finalPass.length || mode == 0) JBOQRBaseImageForPayload(payload);
         dispatch_async(dispatch_get_main_queue(), ^{
             if (mode != 0 && !finalPass.length) {
                 UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"未能读取 WiFi 密码"
@@ -1551,6 +1577,8 @@ static void JBOPrewarmQRForCurrentNetwork(void) {
 
 static const NSInteger JBOSmallQRButtonTag = 0x4A51;
 static const NSInteger JBOSmallPrefixLabelTag = 0x4A52;
+static void JBOSetQRButtonImage(UIButton *button, UIImage *image, CGFloat qr);
+static void JBOSetQRButtonPlaceholder(UIButton *button, CGFloat qr);
 static char JBOCellIsCurrentKey;
 static char JBOCellPrefixKey;
 static char JBOCellSignalViewKey;
@@ -1650,21 +1678,36 @@ static void JBOUpdateSmallQRForCell(id cell) {
         }
     }
 
-    // 当前网络：信号图标下方的小二维码按钮。
+    // 当前网络：二维码按钮放在锁图标前面（左侧），并异步生成图像避免主线程卡顿。
     UIButton *button = [c.contentView viewWithTag:JBOSmallQRButtonTag];
     if (!isCurrent || !enabled || !JBOWiFiCurrentSSID.length || !signal || !signal.superview) {
         button.hidden = YES;
         return;
     }
-    CGRect sig = [signal convertRect:signal.bounds toView:c.contentView];
     CGFloat qr = 14.0;
-    CGFloat avail = h - CGRectGetMaxY(sig) - 1.0;
-    if (avail < 10.0) qr = 10.0;
-    else if (avail < qr) qr = avail;
-    CGFloat y = CGRectGetMaxY(sig) + 1.0;
-    if (y + qr > h - 1.0) y = h - qr - 1.0;
-    if (y < 0) y = 0;
-    CGFloat x = sig.origin.x + (sig.size.width - qr) / 2.0;
+    CGFloat x = 0.0, y = 0.0;
+    BOOL placed = NO;
+    if (lock && lock.superview && !lock.hidden && lock.bounds.size.width > 0) {
+        CGRect lr = [lock convertRect:lock.bounds toView:c.contentView];
+        if (lr.size.height > 4.0) qr = MIN(14.0, lr.size.height + 1.0);
+        x = lr.origin.x - qr - 3.0;
+        y = lr.origin.y + (lr.size.height - qr) / 2.0;
+        if (x < 24.0) x = 24.0;
+        if (y < 1.0) y = 1.0;
+        if (y + qr > h - 1.0) y = h - qr - 1.0;
+        placed = YES;
+    }
+    if (!placed) {
+        CGRect sig = [signal convertRect:signal.bounds toView:c.contentView];
+        qr = 14.0;
+        CGFloat avail = h - CGRectGetMaxY(sig) - 1.0;
+        if (avail < 10.0) qr = 10.0;
+        else if (avail < qr) qr = avail;
+        y = CGRectGetMaxY(sig) + 1.0;
+        if (y + qr > h - 1.0) y = h - qr - 1.0;
+        if (y < 0.0) y = 0.0;
+        x = sig.origin.x + (sig.size.width - qr) / 2.0;
+    }
     if (!button) {
         button = [UIButton buttonWithType:UIButtonTypeCustom];
         button.tag = JBOSmallQRButtonTag;
@@ -1681,29 +1724,54 @@ static void JBOUpdateSmallQRForCell(id cell) {
 
     NSString *pass = JBOWiFiPasswordForSSID(JBOWiFiCurrentSSID);
     NSInteger mode = JBOWiFiSecurityMode;
-    NSString *stateKey = [NSString stringWithFormat:@"%@|%@|%ld|%.0f", JBOWiFiCurrentSSID, pass ?: @"", (long)mode, qr];
+    NSString *payload = (pass.length || mode == 0) ? JBOQRPayload(JBOWiFiCurrentSSID, pass ?: @"", mode) : nil;
+    NSString *stateKey = payload.length
+        ? [NSString stringWithFormat:@"%lu|%.0f", (unsigned long)payload.hash, qr]
+        : [NSString stringWithFormat:@"none|%.0f", qr];
     if (button.imageView.image && [button.accessibilityIdentifier isEqualToString:stateKey]) return;
     button.accessibilityIdentifier = stateKey;
-    UIImage *image = nil;
-    if (pass.length || mode == 0) {
-        image = JBOQRImageForPayload(JBOQRPayload(JBOWiFiCurrentSSID, pass ?: @"", mode), qr);
+    if (!payload.length) {
+        JBOSetQRButtonPlaceholder(button, qr);
+        return;
     }
-    if (image) {
-        [button setImage:image forState:UIControlStateNormal];
-        button.tintColor = nil;
-        button.backgroundColor = UIColor.whiteColor;
-        button.layer.cornerRadius = 2.0;
-        button.clipsToBounds = YES;
-    } else {
-        UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:qr * 0.9 weight:UIImageSymbolWeightMedium];
-        [button setImage:[UIImage systemImageNamed:@"qrcode" withConfiguration:config] forState:UIControlStateNormal];
-        button.tintColor = UIColor.secondaryLabelColor;
-        button.backgroundColor = UIColor.clearColor;
-        button.layer.cornerRadius = 0;
-        button.clipsToBounds = NO;
+    UIImage *base = [JBOQRBaseCache() objectForKey:payload];
+    if (base) {
+        UIImage *image = JBOQRImageForPayload(payload, qr);
+        if (image) JBOSetQRButtonImage(button, image, qr);
+        else JBOSetQRButtonPlaceholder(button, qr);
+        return;
     }
+    JBOSetQRButtonPlaceholder(button, qr);
+    __weak UIButton *weakButton = button;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        JBOQRBaseImageForPayload(payload);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UIButton *strongButton = weakButton;
+            if (!strongButton || ![strongButton.accessibilityIdentifier isEqualToString:stateKey]) return;
+            UIImage *image = JBOQRImageForPayload(payload, qr);
+            if (image) JBOSetQRButtonImage(strongButton, image, qr);
+        });
+    });
 }
 
+static void JBOSetQRButtonImage(UIButton *button, UIImage *image, CGFloat qr) {
+    if (!button || !image) return;
+    [button setImage:image forState:UIControlStateNormal];
+    button.tintColor = nil;
+    button.backgroundColor = UIColor.whiteColor;
+    button.layer.cornerRadius = 2.0;
+    button.clipsToBounds = YES;
+}
+
+static void JBOSetQRButtonPlaceholder(UIButton *button, CGFloat qr) {
+    if (!button) return;
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:qr * 0.9 weight:UIImageSymbolWeightMedium];
+    [button setImage:[UIImage systemImageNamed:@"qrcode" withConfiguration:config] forState:UIControlStateNormal];
+    button.tintColor = UIColor.secondaryLabelColor;
+    button.backgroundColor = UIColor.clearColor;
+    button.layer.cornerRadius = 0;
+    button.clipsToBounds = NO;
+}
 static void (*JBOOrigCellSetTitle)(id, SEL, NSString *) = NULL;
 static void JBOHookedCellSetTitle(id self, SEL _cmd, NSString *title) {
     if (JBOOrigCellSetTitle) JBOOrigCellSetTitle(self, _cmd, title);
