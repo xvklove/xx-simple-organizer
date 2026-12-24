@@ -6,13 +6,15 @@ NSString *const JBOControlsDidChangeNotification = @"JBOControlsDidChangeNotific
 static NSString *const JBOControlsMasterKey = @"masterEnabled";
 static NSString *const JBOControlsPluginsKey = @"pluginsEnabled";
 static NSString *const JBOControlsApplicationsKey = @"applicationsEnabled";
+static NSString *const JBOControlsStorageKey = @"storageUsageEnabled";
+static NSString *const JBOControlsWiFiKey = @"wifiInfoEnabled";
 
 static NSString *JBOControlsDefaultPath(void)
 {
     NSString *support = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,
                                                            NSUserDomainMask,
                                                            YES).firstObject;
-    return [[support stringByAppendingPathComponent:@"com.jiboteng.prefsorganizer.v2"]
+    return [[support stringByAppendingPathComponent:@"com.xx.simpleorganizer.v2"]
             stringByAppendingPathComponent:@"Controls.plist"];
 }
 
@@ -42,6 +44,8 @@ static BOOL JBOControlsReadBoolean(id value)
     BOOL _masterEnabled;
     BOOL _pluginsEnabled;
     BOOL _applicationsEnabled;
+    BOOL _storageUsageEnabled;
+    BOOL _wifiInfoEnabled;
     NSUInteger _revision;
 }
 
@@ -80,6 +84,8 @@ static BOOL JBOControlsReadBoolean(id value)
         _masterEnabled = JBOControlsReadBoolean(values[JBOControlsMasterKey]);
         _pluginsEnabled = JBOControlsReadBoolean(values[JBOControlsPluginsKey]);
         _applicationsEnabled = JBOControlsReadBoolean(values[JBOControlsApplicationsKey]);
+        _storageUsageEnabled = JBOControlsReadBoolean(values[JBOControlsStorageKey]);
+        _wifiInfoEnabled = JBOControlsReadBoolean(values[JBOControlsWiFiKey]);
     }
     return self;
 }
@@ -100,6 +106,18 @@ static BOOL JBOControlsReadBoolean(id value)
 {
     NSAssert([NSThread isMainThread], @"JBOControls must be used on the main thread");
     return _applicationsEnabled;
+}
+
+- (BOOL)storageUsageEnabled
+{
+    NSAssert([NSThread isMainThread], @"JBOControls must be used on the main thread");
+    return _storageUsageEnabled;
+}
+
+- (BOOL)wifiInfoEnabled
+{
+    NSAssert([NSThread isMainThread], @"JBOControls must be used on the main thread");
+    return _wifiInfoEnabled;
 }
 
 - (BOOL)effectivePluginsEnabled
@@ -124,10 +142,12 @@ static BOOL JBOControlsReadBoolean(id value)
 {
     NSAssert([NSThread isMainThread], @"JBOControls must be used on the main thread");
     switch (control) {
-        case JBOControlMaster:       return _masterEnabled;
-        case JBOControlPlugins:      return _pluginsEnabled;
-        case JBOControlApplications: return _applicationsEnabled;
-        default:                     return NO;
+        case JBOControlMaster:        return _masterEnabled;
+        case JBOControlPlugins:       return _pluginsEnabled;
+        case JBOControlApplications:  return _applicationsEnabled;
+        case JBOControlStorageUsage:  return _storageUsageEnabled;
+        case JBOControlWiFiInfo:      return _wifiInfoEnabled;
+        default:                      return NO;
     }
 }
 
@@ -138,22 +158,29 @@ static BOOL JBOControlsReadBoolean(id value)
     BOOL master = _masterEnabled;
     BOOL plugins = _pluginsEnabled;
     BOOL applications = _applicationsEnabled;
+    BOOL storage = _storageUsageEnabled;
+    BOOL wifi = _wifiInfoEnabled;
 
     switch (control) {
         case JBOControlMaster:       master = enabled;       break;
         case JBOControlPlugins:      plugins = enabled;      break;
         case JBOControlApplications: applications = enabled; break;
+        case JBOControlStorageUsage: storage = enabled;      break;
+        case JBOControlWiFiInfo:     wifi = enabled;         break;
         default: return NO;
     }
     if (master == _masterEnabled && plugins == _pluginsEnabled &&
-        applications == _applicationsEnabled) {
+        applications == _applicationsEnabled && storage == _storageUsageEnabled &&
+        wifi == _wifiInfoEnabled) {
         return YES;
     }
 
     NSDictionary *values = @{
         JBOControlsMasterKey: @(master),
         JBOControlsPluginsKey: @(plugins),
-        JBOControlsApplicationsKey: @(applications)
+        JBOControlsApplicationsKey: @(applications),
+        JBOControlsStorageKey: @(storage),
+        JBOControlsWiFiKey: @(wifi)
     };
     NSData *data = [NSPropertyListSerialization dataWithPropertyList:values
                                                             format:NSPropertyListBinaryFormat_v1_0
@@ -178,6 +205,8 @@ static BOOL JBOControlsReadBoolean(id value)
     _masterEnabled = master;
     _pluginsEnabled = plugins;
     _applicationsEnabled = applications;
+    _storageUsageEnabled = storage;
+    _wifiInfoEnabled = wifi;
     _revision += 1;
     [[NSNotificationCenter defaultCenter] postNotificationName:JBOControlsDidChangeNotification
                                                       object:self];

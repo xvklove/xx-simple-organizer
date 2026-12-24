@@ -1,12 +1,12 @@
-Package: com.jiboteng.prefsorganizer
-Name: 季伯归类
-Version: 2.0.9
+Package: com.xx.simpleorganizer
+Name: xx简化归类
+Version: 2.1.0
 Architecture: iphoneos-arm
 Section: Tweaks
 Depends: mobilesubstrate | ellekit, preferenceloader, firmware (>= 15.0), firmware (<< 17.3.2)
-Maintainer: 季伯腾
-Author: 季伯腾
+Maintainer: xx
+Author: xx
 Conflicts: net.angelxwind.preferenceorganizer2, com.kulinichx.preferenceorganizer2rh, com.sull.preferenceorganizer2
-Description: 设置首页双归类：插件归类、应用归类与飞行模式拼接。两套列表独立搜索、收藏、拖动排序、自定义名称及图标，点击打开原生设置。
+Replaces: com.jiboteng.prefsorganizer, net.angelxwind.preferenceorganizer2
+Description: xx简化归类：设置首页双归类（插件归类、应用归类），支持常用收藏、拖动排序、自定义名称和图标；新增「通用显示空间使用情况」开关（通用页显示储存空间已用 / 总计）与「无线局域网显示 WiFi 与信道」。适用于 iOS 15.0–17.3.1 无根与隐根环境。
 Homepage: https://github.com/xiaohuoche1/JBPrefsOrganizer2
-Icon: https://raw.githubusercontent.com/xiaohuoche1/JBPrefsOrganizer2/tmp/organizer-206-controls/Organizer/layout/Library/Application%20Support/JBOOrganizer/PackageIcon.png

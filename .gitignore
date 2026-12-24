@@ -2,3 +2,5 @@
 packages/
 dist/
 *.deb
+luros-project.json
+luros-icon.png

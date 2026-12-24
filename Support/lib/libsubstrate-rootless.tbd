@@ -1,0 +1,13 @@
+--- !tapi-tbd
+# SPDX-License-Identifier: MIT
+# Link stub for the rootless `mobilesubstrate` provider.
+tbd-version:     4
+targets:         [ arm64-ios, arm64e-ios ]
+install-name:    '@rpath/CydiaSubstrate.framework/CydiaSubstrate'
+current-version: 0
+compatibility-version: 0
+exports:
+  - targets:         [ arm64-ios, arm64e-ios ]
+    symbols:         [ _MSFindSymbol, _MSGetImageByName, _MSHookFunction,
+                       _MSHookMessageEx ]
+...

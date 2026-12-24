@@ -54,16 +54,16 @@ static UIColor *JBOGlassFill(BOOL dark) {
 - (void)jboApplyColors {
     BOOL dark=self.traitCollection.userInterfaceStyle==UIUserInterfaceStyleDark;
     _base.colors=dark
-        ? @[(id)[UIColor colorWithRed:0.04 green:0.04 blue:0.09 alpha:1].CGColor,
-            (id)[UIColor colorWithRed:0.09 green:0.07 blue:0.17 alpha:1].CGColor,
-            (id)[UIColor colorWithRed:0.03 green:0.06 blue:0.11 alpha:1].CGColor]
-        : @[(id)[UIColor colorWithRed:0.95 green:0.93 blue:1 alpha:1].CGColor,
-            (id)[UIColor colorWithRed:0.91 green:0.95 blue:1 alpha:1].CGColor,
-            (id)[UIColor colorWithRed:0.97 green:0.975 blue:1 alpha:1].CGColor];
+        ? @[(id)[UIColor colorWithRed:0.03 green:0.08 blue:0.11 alpha:1].CGColor,
+            (id)[UIColor colorWithRed:0.04 green:0.14 blue:0.16 alpha:1].CGColor,
+            (id)[UIColor colorWithRed:0.03 green:0.05 blue:0.10 alpha:1].CGColor]
+        : @[(id)[UIColor colorWithRed:0.90 green:0.99 blue:0.97 alpha:1].CGColor,
+            (id)[UIColor colorWithRed:0.90 green:0.96 blue:1 alpha:1].CGColor,
+            (id)[UIColor colorWithRed:0.97 green:0.99 blue:1 alpha:1].CGColor];
     _base.locations=@[@0,@0.55,@1];
     _glow.colors=dark
-        ? @[(id)[UIColor colorWithRed:0.45 green:0.30 blue:1 alpha:0.32].CGColor,(id)[UIColor clearColor].CGColor]
-        : @[(id)[UIColor colorWithRed:0.55 green:0.45 blue:1 alpha:0.22].CGColor,(id)[UIColor clearColor].CGColor];
+        ? @[(id)[UIColor colorWithRed:0.15 green:0.80 blue:0.72 alpha:0.34].CGColor,(id)[UIColor clearColor].CGColor]
+        : @[(id)[UIColor colorWithRed:0.20 green:0.82 blue:0.76 alpha:0.24].CGColor,(id)[UIColor clearColor].CGColor];
     _glow.locations=@[@0,@1];
 }
 @end
@@ -159,6 +159,7 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
 @property(nonatomic,strong) UILabel *pillLabel;
 @property(nonatomic,strong) UIImageView *chevronView;
 @property(nonatomic,strong) UIView *divider;
+@property(nonatomic) CGFloat iconMaxSide;
 @end
 
 @implementation JBOGlassCell
@@ -212,7 +213,7 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
     CGFloat h=self.contentView.bounds.size.height;
     _card.frame=CGRectMake(16, 0, MAX(0, w-32), h);
     CGFloat pad=16;
-    CGFloat iconSide=MIN(38, MAX(0, h-26));
+    CGFloat iconSide=MIN(self.iconMaxSide>0 ? self.iconMaxSide : 38, MAX(0, h-26));
     _iconView.frame=CGRectMake(pad, (h-iconSide)/2.0, iconSide, iconSide);
     _iconView.layer.cornerRadius=JBOClampedRadius(iconSide*0.28, _iconView.bounds.size);
     CGFloat textX=pad;
@@ -252,6 +253,10 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
 
 #pragma mark - controller
 
+static UIColor *JBOSettingsAccent(void) {
+    return [UIColor colorWithRed:0.00 green:0.68 blue:0.64 alpha:1.0];
+}
+
 @interface JBOSettingsController () <UITableViewDataSource,UITableViewDelegate>
 @property(nonatomic,strong) UITableView *jboTable;
 @property(nonatomic) BOOL jboReloadScheduled;
@@ -265,14 +270,14 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
     self.jboTable.estimatedRowHeight=64;
     self.jboTable.backgroundColor=UIColor.clearColor;
     self.jboTable.separatorStyle=UITableViewCellSeparatorStyleNone;
-    self.jboTable.tintColor=UIColor.systemIndigoColor;
+    self.jboTable.tintColor=JBOSettingsAccent();
     self.jboTable.showsVerticalScrollIndicator=NO;
     self.jboTable.contentInset=UIEdgeInsetsMake(4, 0, 24, 0);
     self.jboTable.backgroundView=[[JBOGlassBackdropView alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.view=self.jboTable;
 }
 - (void)viewDidLoad {
-    [super viewDidLoad]; self.title=@"季伯归类";
+    [super viewDidLoad]; self.title=@"xx简化归类";
     self.navigationItem.largeTitleDisplayMode=UINavigationItemLargeTitleDisplayModeNever;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(jboControlsChanged:)
         name:JBOControlsDidChangeNotification object:JBOControls.sharedControls];
@@ -290,20 +295,39 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
         [host.jboTable reloadData];
     });
 }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)table { return 3; }
-- (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { return section==1 ? 3 : 1; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)table { return 4; }
+- (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
+    if (section==1) return 3;
+    if (section==2) return 2;
+    return 1;
+}
 - (CGFloat)tableView:(UITableView *)table heightForRowAtIndexPath:(NSIndexPath *)path {
-    if (path.section==0) return 122;
-    if (path.section==1) return 68;
+    if (path.section==0) return 132;
+    if (path.section==1 || path.section==2) return 70;
     return 58;
 }
-- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section { return section==0 ? 8 : 16; }
-- (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section { return [[UIView alloc] initWithFrame:CGRectZero]; }
+- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section { return section==0 ? 8 : 20; }
+- (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section {
+    if (section==1) return @"归类";
+    if (section==2) return @"增强功能";
+    return nil;
+}
+- (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
+    if (section==1 || section==2) return nil;
+    return [[UIView alloc] initWithFrame:CGRectZero];
+}
+- (void)tableView:(UITableView *)table willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section {
+    if (![view isKindOfClass:UITableViewHeaderFooterView.class]) return;
+    UITableViewHeaderFooterView *header=(UITableViewHeaderFooterView *)view;
+    header.textLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
+    header.textLabel.textColor=JBOSettingsAccent();
+}
 - (NSString *)tableView:(UITableView *)table titleForFooterInSection:(NSInteger)section {
-    if (section==2) return @"iOS 15.0–17.3.1 · 季伯腾";
+    if (section==3) return @"iOS 15.0–17.3.1 · xx";
     return nil;
 }
 - (void)tableView:(UITableView *)table willDisplayFooterView:(UIView *)view forSection:(NSInteger)section {
+    if (![view isKindOfClass:UITableViewHeaderFooterView.class]) return;
     UITableViewHeaderFooterView *footer=(UITableViewHeaderFooterView *)view;
     footer.textLabel.textColor=UIColor.secondaryLabelColor;
     footer.textLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
@@ -313,10 +337,15 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
     JBOGlassCell *cell=[table dequeueReusableCellWithIdentifier:identifier];
     if (!cell) cell=[[JBOGlassCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:identifier];
     cell.card.edge=edge;
+    cell.iconMaxSide=0;
     cell.iconView.image=nil; cell.iconView.hidden=NO;
+    cell.iconView.tintColor=nil; cell.iconView.backgroundColor=UIColor.clearColor;
+    cell.iconView.contentMode=UIViewContentModeScaleAspectFit;
     cell.titleLabel.text=nil; cell.subtitleLabel.text=nil; cell.pillLabel.text=nil;
+    cell.titleLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     cell.titleLabel.textColor=UIColor.labelColor;
     cell.chevronView.image=nil; cell.accessoryView=nil;
+    cell.selectionStyle=UITableViewCellSelectionStyleNone;
     cell.divider.hidden=YES;
     return cell;
 }
@@ -329,34 +358,70 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
         [image drawInRect:CGRectMake(0,0,side,side)];
     }];
 }
+- (UIImage *)jboSymbol:(NSString *)name pointSize:(CGFloat)size {
+    UIImageSymbolConfiguration *config=[UIImageSymbolConfiguration configurationWithPointSize:size weight:UIImageSymbolWeightSemibold];
+    return [UIImage systemImageNamed:name withConfiguration:config];
+}
 - (BOOL)jboMasterOn { return [JBOControls.sharedControls enabledForControl:JBOControlMaster]; }
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
+    JBOControls *controls=JBOControls.sharedControls;
     if (path.section==0) {
         JBOGlassCell *cell=[self jboCellForTable:table edge:JBOGlassEdgeSingle];
-        cell.titleLabel.text=@"季伯归类";
-        cell.titleLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleTitle2];
-        cell.subtitleLabel.text=@"让设置井然有序 · 2.0.9";
-        cell.iconView.image=[self jboAsset:@"PackageIcon@3x.png" side:52];
-        cell.iconView.layer.cornerRadius=JBOClampedRadius(14, CGSizeMake(52,52));
+        cell.iconMaxSide=54;
+        cell.titleLabel.text=@"xx简化归类";
+        cell.titleLabel.font=[[UIFontMetrics metricsForTextStyle:UIFontTextStyleTitle1]
+            scaledFontForFont:[UIFont systemFontOfSize:26 weight:UIFontWeightBold]
+            compatibleWithTraitCollection:table.traitCollection];
+        cell.subtitleLabel.text=@"让设置井然有序 · 2.1.0";
+        cell.iconView.image=[self jboAsset:@"PackageIcon@3x.png" side:54];
+        cell.iconView.layer.cornerRadius=JBOClampedRadius(15, CGSizeMake(54,54));
         cell.pillLabel.text=[self jboMasterOn] ? @"运行中" : @"已关闭";
         cell.pillLabel.textColor=[self jboMasterOn] ? UIColor.systemGreenColor : UIColor.secondaryLabelColor;
         return cell;
     }
-    if (path.section==2) {
+    if (path.section==3) {
         JBOGlassCell *cell=[self jboCellForTable:table edge:JBOGlassEdgeSingle];
         cell.titleLabel.text=@"版本";
         cell.subtitleLabel.text=nil;
-        cell.pillLabel.text=@"2.0.9";
+        cell.pillLabel.text=@"2.1.0";
         cell.pillLabel.textColor=UIColor.secondaryLabelColor;
         cell.chevronView.image=[UIImage systemImageNamed:@"chevron.right"];
         cell.selectionStyle=UITableViewCellSelectionStyleDefault;
         return cell;
     }
+    if (path.section==2) {
+        JBOGlassEdge edge=path.row==0 ? JBOGlassEdgeTop : JBOGlassEdgeBottom;
+        JBOGlassCell *cell=[self jboCellForTable:table edge:edge];
+        JBOControlKind kind=path.row==0 ? JBOControlStorageUsage : JBOControlWiFiInfo;
+        NSString *label=kind==JBOControlStorageUsage ? @"通用显示空间使用情况" : @"无线局域网显示 WiFi 与信道";
+        cell.titleLabel.text=label;
+        cell.divider.hidden=path.row==1;
+        if (kind==JBOControlStorageUsage) {
+            cell.iconView.image=[self jboSymbol:@"internaldrive" pointSize:20];
+            cell.iconView.tintColor=JBOSettingsAccent();
+            cell.iconView.backgroundColor=[JBOSettingsAccent() colorWithAlphaComponent:0.14];
+            cell.iconView.contentMode=UIViewContentModeCenter;
+            cell.subtitleLabel.text=@"在「设置 › 通用」显示储存空间已用 / 总计";
+        } else {
+            cell.iconView.image=[self jboSymbol:@"wifi" pointSize:20];
+            cell.iconView.tintColor=UIColor.systemBlueColor;
+            cell.iconView.backgroundColor=[UIColor.systemBlueColor colorWithAlphaComponent:0.14];
+            cell.iconView.contentMode=UIViewContentModeCenter;
+            cell.subtitleLabel.text=@"在当前 WiFi 名称前显示 WiFi 代际与信道";
+        }
+        UISwitch *toggle=[UISwitch new]; toggle.tag=kind; toggle.on=[controls enabledForControl:kind];
+        toggle.onTintColor=JBOSettingsAccent();
+        toggle.accessibilityLabel=label;
+        toggle.accessibilityHint=kind==JBOControlStorageUsage
+            ? @"在通用页面显示储存空间已用和总容量"
+            : @"在当前无线局域网名称前显示 WiFi 代际与信道";
+        [toggle addTarget:self action:@selector(jboSwitchChanged:) forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView=toggle; return cell;
+    }
     JBOGlassEdge edge=path.row==0 ? JBOGlassEdgeTop : (path.row==2 ? JBOGlassEdgeBottom : JBOGlassEdgeMiddle);
     JBOGlassCell *cell=[self jboCellForTable:table edge:edge];
     JBOControlKind kind=path.row==0 ? JBOControlMaster : (path.row==1 ? JBOControlPlugins : JBOControlApplications);
     NSString *label=kind==JBOControlMaster ? @"启用归类" : (kind==JBOControlPlugins ? @"插件归类" : @"应用归类");
-    JBOControls *controls=JBOControls.sharedControls;
     cell.titleLabel.text=label;
     cell.divider.hidden=path.row==2;
     if (kind==JBOControlMaster) {
@@ -364,13 +429,14 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
         cell.subtitleLabel.text=controls.masterEnabled ? @"关闭后恢复原生设置入口" : @"已关闭，分项状态保留";
     } else if (kind==JBOControlPlugins) {
         cell.iconView.image=[self jboAsset:@"Plugins@3x.png" side:36];
-        cell.subtitleLabel.text=controls.masterEnabled ? @"插件设置入口的归类" : @"总开关已关闭，保留此项选择";
+        cell.subtitleLabel.text=nil;
     } else {
         cell.iconView.image=[self jboAsset:@"Apps@3x.png" side:36];
-        cell.subtitleLabel.text=controls.masterEnabled ? @"用户应用设置入口的归类" : @"总开关已关闭，保留此项选择";
+        cell.subtitleLabel.text=nil;
     }
     if (kind!=JBOControlMaster && !controls.masterEnabled) cell.titleLabel.textColor=UIColor.secondaryLabelColor;
     UISwitch *toggle=[UISwitch new]; toggle.tag=kind; toggle.on=[controls enabledForControl:kind];
+    toggle.onTintColor=JBOSettingsAccent();
     toggle.enabled=kind==JBOControlMaster || controls.masterEnabled;
     toggle.accessibilityLabel=label;
     toggle.accessibilityHint=kind==JBOControlMaster ? @"控制所有归类，不删除已有数据" : @"关闭后恢复此类原生设置入口";
@@ -379,7 +445,7 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
 }
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     [table deselectRowAtIndexPath:path animated:YES];
-    if (path.section!=2) return;
+    if (path.section!=3) return;
     NSURL *url=[NSURL URLWithString:@"https://github.com/xiaohuoche1/JBPrefsOrganizer2/releases"];
     if (url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
 }
@@ -395,3 +461,4 @@ typedef NS_ENUM(NSInteger, JBOGlassEdge) {
     [self jboRequestReload];
 }
 @end
+

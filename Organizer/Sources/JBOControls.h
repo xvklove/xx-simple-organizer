@@ -5,7 +5,9 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, JBOControlKind) {
     JBOControlMaster = 0,
     JBOControlPlugins = 1,
-    JBOControlApplications = 2
+    JBOControlApplications = 2,
+    JBOControlStorageUsage = 3,
+    JBOControlWiFiInfo = 4
 };
 
 extern NSString *const JBOControlsDidChangeNotification;
@@ -18,6 +20,8 @@ extern NSString *const JBOControlsDidChangeNotification;
 @property (nonatomic, readonly) BOOL masterEnabled;
 @property (nonatomic, readonly) BOOL pluginsEnabled;
 @property (nonatomic, readonly) BOOL applicationsEnabled;
+@property (nonatomic, readonly) BOOL storageUsageEnabled;
+@property (nonatomic, readonly) BOOL wifiInfoEnabled;
 @property (nonatomic, readonly) BOOL effectivePluginsEnabled;
 @property (nonatomic, readonly) BOOL effectiveApplicationsEnabled;
 @property (nonatomic, readonly) NSUInteger revision;

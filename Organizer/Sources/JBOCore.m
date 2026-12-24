@@ -5,22 +5,15 @@
 #import <objc/runtime.h>
 #import <CommonCrypto/CommonDigest.h>
 #import <ImageIO/ImageIO.h>
-#if defined(JBO_ROOTHIDE)
-#import <roothide.h>
-#endif
+#import "LurosBootstrap.h"
 
 NSString *const JBOCatalogDidChangeNotification = @"JBOCatalogDidChangeNotification";
 NSString *const JBOCatalogNeedsRevalidationNotification = @"JBOCatalogNeedsRevalidationNotification";
 NSString *const JBOStoreDidChangeNotification = @"JBOStoreDidChangeNotification";
 
 NSString *JBOJBPath(NSString *path) {
-#if defined(JBO_ROOTHIDE)
-    return jbroot(path);
-#elif defined(JBO_ROOTLESS)
-    return [@"/var/jb" stringByAppendingString:path];
-#else
-    return path;
-#endif
+    NSString *resolved = LurosBootstrapPath(path);
+    return resolved ?: path;
 }
 static NSString *JBOString(id value) { return [value isKindOfClass:NSString.class] ? value : @""; }
 static NSString *JBOHash(NSString *text) {
@@ -81,7 +74,7 @@ static BOOL JBOValidEntryIconData(NSData *data) {
     if ((self=[super init])) {
         _applications=apps;
         NSString *base = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
-        _statePath = [[base stringByAppendingPathComponent:@"com.jiboteng.prefsorganizer.v2"] stringByAppendingPathComponent:(apps ? @"Applications.plist" : @"State.plist")];
+        _statePath = [[base stringByAppendingPathComponent:@"com.xx.simpleorganizer.v2"] stringByAppendingPathComponent:(apps ? @"Applications.plist" : @"State.plist")];
         NSDictionary *saved = [NSDictionary dictionaryWithContentsOfFile:_statePath];
         _state = [@{@"schema":@2, @"favorites":JBOUniqueStrings(saved[@"favorites"]), @"order":JBOUniqueStrings(saved[@"order"])} mutableCopy];
         for (NSString *kind in @[@"names", @"icons"]) {
@@ -496,7 +489,7 @@ static NSArray<NSDictionary *> *JBORegistrations(void) {
         PSSpecifier *s=obj;
         if (JBOIsControlsSpecifier(s)) {
             JBODecorateControlsSpecifier(s);
-            JBOItem *controls=JBOMakeItem(s,@"controls:com.jiboteng.prefsorganizer");
+            JBOItem *controls=JBOMakeItem(s,@"controls:com.xx.simpleorganizer");
             if (controls && ![keys containsObject:controls.key]) {
                 controls.nativeOwner=owner; [keys addObject:controls.key]; [newItems addObject:controls];
             }
