@@ -1740,23 +1740,15 @@ static void JBOUpdateSmallQRForCell(id cell) {
         return;
     }
     UIImage *base = [JBOQRBaseCache() objectForKey:payload];
+    if (!base) base = JBOQRBaseImageForPayload(payload);
     if (base) {
         UIImage *image = JBOQRImageForPayload(payload, qr);
         if (image) JBOSetQRButtonImage(button, image, qr);
         else JBOSetQRButtonPlaceholder(button, qr);
-        return;
+    } else {
+        JBOSetQRButtonPlaceholder(button, qr);
     }
-    JBOSetQRButtonPlaceholder(button, qr);
-    __weak UIButton *weakButton = button;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-        JBOQRBaseImageForPayload(payload);
-        dispatch_async(dispatch_get_main_queue(), ^{
-            UIButton *strongButton = weakButton;
-            if (!strongButton || ![strongButton.accessibilityIdentifier isEqualToString:stateKey]) return;
-            UIImage *image = JBOQRImageForPayload(payload, qr);
-            if (image) JBOSetQRButtonImage(strongButton, image, qr);
-        });
-    });
+    button.accessibilityLabel = @"WiFi 二维码";
 }
 
 static void JBOSetQRButtonImage(UIButton *button, UIImage *image, CGFloat qr) {
@@ -1981,6 +1973,20 @@ __attribute__((constructor)) static void JBOInitialize(void) {
         JBOEnsureGeneralHooks();
         JBOEnsureWiFiHooks();
         _dyld_register_func_for_add_image(JBOImageAdded);
+        // 设置启动后在后台提前读取当前网络并生成二维码底图，进入无线局域网页时直接命中缓存。
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            @try {
+                if (!JBOControls.sharedControls.wifiInfoEnabled) return;
+                id net = nil;
+                Class clientClass = NSClassFromString(@"WFClient");
+                if (clientClass && [clientClass respondsToSelector:@selector(sharedInstance)]) {
+                    id client = [clientClass performSelector:@selector(sharedInstance)];
+                    id iface = [client valueForKey:@"interface"];
+                    if ([iface respondsToSelector:@selector(currentNetwork)]) net = [iface currentNetwork];
+                }
+                if (net) JBOUpdateWiFiFromNetwork(net);
+            } @catch (NSException *e) {}
+        });
 
         NSOperatingSystemVersion v=NSProcessInfo.processInfo.operatingSystemVersion;
         BOOL supported=(v.majorVersion==15 || v.majorVersion==16 || (v.majorVersion==17 && (v.minorVersion<3 || (v.minorVersion==3 && v.patchVersion<=1))));
