@@ -497,6 +497,8 @@ static BOOL JBOConcealsRootRow(PSListController *root, NSIndexPath *path) {
 
 static void JBOUpdateRootCellDetail(UITableViewCell *cell, PSSpecifier *spec);
 static NSString *JBOStorageUsageValue(void);
+static NSString *JBOWiFiCurrentSSID;
+static NSString *JBOWiFiPrefix;
 
 #pragma mark - Native identity hook
 
@@ -743,12 +745,85 @@ static NSString *JBOStorageUsageLabel(void) {
 }
 
 static const NSInteger JBORootDetailTag = 0x4A53;
+static const NSInteger JBORootWiFiPrefixTag = 0x4A54;
+
+static CGFloat JBORootAccessoryLeft(UITableViewCell *cell, CGFloat fallback) {
+    CGFloat right = fallback;
+    @try {
+        UIView *acc = cell.accessoryView;
+        if (acc && acc.superview) {
+            CGRect r = [acc convertRect:acc.bounds toView:cell.contentView];
+            if (r.size.width > 1.0) right = MIN(right, r.origin.x - 4.0);
+        }
+        CGFloat cw = cell.contentView.bounds.size.width;
+        for (UIView *sub in cell.subviews) {
+            if (sub == cell.contentView || sub.hidden) continue;
+            CGFloat sw = sub.bounds.size.width;
+            if (sw < 4.0 || sw > 40.0) continue;
+            CGRect r = [sub convertRect:sub.bounds toView:cell.contentView];
+            if (r.origin.x > cw * 0.5 && r.origin.x < cw + 24.0) {
+                right = MIN(right, r.origin.x - 4.0);
+            }
+        }
+    } @catch (NSException *e) {}
+    return right;
+}
 
 static void JBOUpdateRootCellDetail(UITableViewCell *cell, PSSpecifier *spec) {
     if (![cell isKindOfClass:UITableViewCell.class] || !NSThread.isMainThread) return;
-    UILabel *label = [cell.contentView viewWithTag:JBORootDetailTag];
     NSString *ident = spec.identifier;
     BOOL isGeneral = [ident isEqualToString:@"General"];
+    BOOL isWiFi = [ident isEqualToString:@"WIFI"];
+    CGFloat w = cell.contentView.bounds.size.width;
+    CGFloat h = cell.contentView.bounds.size.height;
+
+    // 无线局域网行：WiFi 名称作为右侧详情，下面用一半字号显示 WiFi 代际与信道。
+    UILabel *wifiSmall = [cell.contentView viewWithTag:JBORootWiFiPrefixTag];
+    BOOL wifiOn = isWiFi && JBOControls.sharedControls.wifiInfoEnabled &&
+        JBOWiFiCurrentSSID.length && JBOWiFiPrefix.length;
+    if (!wifiOn) {
+        if (wifiSmall) wifiSmall.hidden = YES;
+    } else {
+        UILabel *detail = nil;
+        @try { detail = cell.detailTextLabel; } @catch (NSException *e) {}
+        BOOL match = detail && [detail isDescendantOfView:cell.contentView] &&
+            [detail.text isEqualToString:JBOWiFiCurrentSSID];
+        if (!match) {
+            if (wifiSmall) wifiSmall.hidden = YES;
+        } else {
+            if (!wifiSmall) {
+                wifiSmall = [UILabel new];
+                wifiSmall.tag = JBORootWiFiPrefixTag;
+                wifiSmall.backgroundColor = UIColor.clearColor;
+                wifiSmall.textAlignment = NSTextAlignmentRight;
+                wifiSmall.numberOfLines = 1;
+                wifiSmall.adjustsFontSizeToFitWidth = YES;
+                wifiSmall.minimumScaleFactor = 0.7;
+                wifiSmall.userInteractionEnabled = NO;
+                [cell.contentView addSubview:wifiSmall];
+            }
+            wifiSmall.hidden = NO;
+            wifiSmall.text = JBOWiFiPrefix;
+            CGFloat nameSize = detail.font.pointSize > 1.0 ? detail.font.pointSize : 17.0;
+            wifiSmall.font = [UIFont systemFontOfSize:MAX(7.5, nameSize * 0.5) weight:UIFontWeightSemibold];
+            wifiSmall.textColor = UIColor.secondaryLabelColor;
+            CGFloat right = JBORootAccessoryLeft(cell, w - 20.0);
+            CGFloat detailH = ceil(detail.font.lineHeight);
+            if (detailH < 12.0) detailH = 20.5;
+            CGSize sz = [wifiSmall sizeThatFits:CGSizeMake(220.0, 20.0)];
+            CGFloat lw = MIN(MAX(20.0, right - 16.0), sz.width + 1.0);
+            CGFloat lh = MAX(9.0, ceil(sz.height));
+            CGFloat x = right - lw;
+            CGFloat y = h * 0.5 + detailH * 0.5 - 1.0;
+            if (y + lh > h - 0.5) y = h - lh - 0.5;
+            if (y < 0) y = 0;
+            if (x < 16.0) x = 16.0;
+            wifiSmall.frame = CGRectMake(x, y, lw, lh);
+        }
+    }
+
+    // 通用行：储存空间已用 / 总计，缩小后贴近右侧箭头。
+    UILabel *label = [cell.contentView viewWithTag:JBORootDetailTag];
     BOOL on = isGeneral && JBOControls.sharedControls.storageUsageEnabled;
     if (!on) {
         if (label) label.hidden = YES;
@@ -770,10 +845,8 @@ static void JBOUpdateRootCellDetail(UITableViewCell *cell, PSSpecifier *spec) {
     label.hidden = NO;
     label.text = JBOStorageUsageValue();
 
-    CGFloat w = cell.contentView.bounds.size.width;
-    CGFloat h = cell.contentView.bounds.size.height;
     CGFloat left = 80.0;
-    CGFloat right = w - 34.0;
+    CGFloat right = JBORootAccessoryLeft(cell, w - 20.0);
     @try {
         UILabel *tl = cell.textLabel;
         if (tl && [tl isDescendantOfView:cell.contentView]) {
@@ -783,13 +856,6 @@ static void JBOUpdateRootCellDetail(UITableViewCell *cell, PSSpecifier *spec) {
                 if (tl.text.length) tw = [tl sizeThatFits:CGSizeMake(CGFLOAT_MAX, r.size.height)].width;
                 left = r.origin.x + MIN(tw, r.size.width) + 6.0;
             }
-        }
-    } @catch (NSException *e) {}
-    @try {
-        UIView *acc = cell.accessoryView;
-        if (acc && acc.superview) {
-            CGRect r = [acc convertRect:acc.bounds toView:cell.contentView];
-            if (r.size.width > 1.0) right = r.origin.x - 6.0;
         }
     } @catch (NSException *e) {}
     CGFloat maxW = right - left;
@@ -1643,8 +1709,9 @@ static id JBOHookedWiFiNetworkGetter(id self, SEL _cmd, id specifier) {
         if (net) JBOUpdateWiFiFromNetwork(net);
 
         NSString *ssid = (NSString *)value;
+        // 只返回 WiFi 名称，WiFi 代际与信道由根页单元格下方的小字显示。
         if (JBOWiFiPrefix.length && JBOWiFiCurrentSSID.length && [ssid isEqualToString:JBOWiFiCurrentSSID]) {
-            return [NSString stringWithFormat:@"%@  %@", JBOWiFiPrefix, ssid];
+            return ssid;
         }
     } @catch (NSException *e) {}
     return value;
