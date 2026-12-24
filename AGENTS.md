@@ -2,7 +2,7 @@
 
 基于上游 `xiaohuoche1/JBPrefsOrganizer2` 的 2.0.9 源码（`Organizer/`）改造：
 
-- 包 ID `com.xx.simpleorganizer`，作者 `xx`，名称 `xx简化归类`，版本 `2.1.1`。
+- 包 ID `com.xx.simpleorganizer`，作者 `xx`，名称 `xx简化归类`，版本 `2.1.2`。
 - 自己的仓库：`https://github.com/xvklove/xx-simple-organizer`（设置页「版本」行跳转到其 Releases，并注明源码基于 `xiaohuoche1/JBPrefsOrganizer2`）。
 - 移除了「赞助一下」「加入 QQ 群」菜单项。
 - 设置根页：无线局域网行右侧显示网络名，网络名下方用一半字号显示 `WiFi5 · 信道48`；通用行右侧显示储存空间已用 / 总计（小字并贴近右侧箭头）。

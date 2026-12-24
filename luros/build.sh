@@ -44,7 +44,7 @@ compile_slice() {
             -I. -I"$SRC" -I"$ROOT/Support/include" \
             $BOOT_DEFS \
             -DLUROS_PACKAGE_ID=\"com.xx.simpleorganizer\" \
-            -DLUROS_VERSION=\"2.1.1\" \
+            -DLUROS_VERSION=\"2.1.2\" \
             -DLUROS_BUILD_ID=\"$LUROS_BUILD_ID\" \
             -Wno-deprecated-declarations -Wno-unused-parameter -Wno-unused-function \
             "$SRC/$f.m" -o "$o"
