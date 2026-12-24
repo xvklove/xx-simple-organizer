@@ -1684,30 +1684,35 @@ static void JBOUpdateSmallQRForCell(id cell) {
         button.hidden = YES;
         return;
     }
-    CGFloat qr = 14.0;
+    CGRect sigRect = [signal convertRect:signal.bounds toView:c.contentView];
+    CGFloat qr = 15.0;
     CGFloat x = 0.0, y = 0.0;
     BOOL placed = NO;
     if (lock && lock.superview && !lock.hidden && lock.bounds.size.width > 0) {
         CGRect lr = [lock convertRect:lock.bounds toView:c.contentView];
-        if (lr.size.height > 4.0) qr = MIN(14.0, lr.size.height + 1.0);
-        x = lr.origin.x - qr - 3.0;
-        y = lr.origin.y + (lr.size.height - qr) / 2.0;
-        if (x < 24.0) x = 24.0;
-        if (y < 1.0) y = 1.0;
-        if (y + qr > h - 1.0) y = h - qr - 1.0;
+        if (lr.size.height > 4.0) qr = MIN(16.0, MAX(12.0, round(lr.size.height)));
+        CGFloat gap = 8.0;
+        if (sigRect.size.width > 1.0 && sigRect.origin.x > lr.origin.x) {
+            CGFloat natural = sigRect.origin.x - CGRectGetMaxX(lr);
+            if (natural >= 2.0 && natural <= 12.0) gap = natural;
+        }
+        CGFloat centerY = lr.origin.y + lr.size.height / 2.0;
+        if (sigRect.size.width > 1.0) {
+            centerY = (centerY + sigRect.origin.y + sigRect.size.height / 2.0) / 2.0;
+        }
+        x = lr.origin.x - gap - qr;
+        y = centerY - qr / 2.0;
         placed = YES;
     }
     if (!placed) {
-        CGRect sig = [signal convertRect:signal.bounds toView:c.contentView];
-        qr = 14.0;
-        CGFloat avail = h - CGRectGetMaxY(sig) - 1.0;
-        if (avail < 10.0) qr = 10.0;
-        else if (avail < qr) qr = avail;
-        y = CGRectGetMaxY(sig) + 1.0;
-        if (y + qr > h - 1.0) y = h - qr - 1.0;
-        if (y < 0.0) y = 0.0;
-        x = sig.origin.x + (sig.size.width - qr) / 2.0;
+        if (sigRect.size.height > 4.0) qr = MIN(16.0, MAX(12.0, round(sigRect.size.height)));
+        CGFloat gap = 8.0;
+        x = sigRect.origin.x - gap - qr;
+        y = sigRect.origin.y + (sigRect.size.height - qr) / 2.0;
     }
+    if (x < 24.0) x = 24.0;
+    if (y < 1.0) y = 1.0;
+    if (y + qr > h - 1.0) y = h - qr - 1.0;
     if (!button) {
         button = [UIButton buttonWithType:UIButtonTypeCustom];
         button.tag = JBOSmallQRButtonTag;
