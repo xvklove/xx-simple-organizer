@@ -398,7 +398,7 @@ static UIColor *JBOSettingsAccent(void) {
         cell.titleLabel.font=[[UIFontMetrics metricsForTextStyle:UIFontTextStyleTitle1]
             scaledFontForFont:[UIFont systemFontOfSize:28 weight:UIFontWeightBold]
             compatibleWithTraitCollection:table.traitCollection];
-        cell.subtitleLabel.text=@"让设置井然有序 · 2.1.0";
+        cell.subtitleLabel.text=@"让设置井然有序 · 2.1.1";
         cell.subtitleLabel.font=[[UIFontMetrics metricsForTextStyle:UIFontTextStyleSubheadline]
             scaledFontForFont:[UIFont systemFontOfSize:15 weight:UIFontWeightRegular]
             compatibleWithTraitCollection:table.traitCollection];
@@ -419,7 +419,7 @@ static UIColor *JBOSettingsAccent(void) {
         JBOGlassCell *cell=[self jboCellForTable:table edge:JBOGlassEdgeSingle];
         cell.titleLabel.text=@"版本";
         cell.subtitleLabel.text=@"更新：github.com/xvklove/xx-simple-organizer\n源码基于 xiaohuoche1/JBPrefsOrganizer2";
-        cell.pillLabel.text=@"2.1.0";
+        cell.pillLabel.text=@"2.1.1";
         cell.pillLabel.textColor=JBONeonCyan();
         cell.pillLabel.backgroundColor=[JBONeonCyan() colorWithAlphaComponent:0.10];
         cell.pillLabel.layer.borderColor=[JBONeonCyan() colorWithAlphaComponent:0.4].CGColor;

@@ -1,6 +1,6 @@
 Package: com.xx.simpleorganizer
 Name: xx简化归类
-Version: 2.1.0
+Version: 2.1.1
 Architecture: iphoneos-arm
 Section: Tweaks
 Depends: mobilesubstrate | ellekit, preferenceloader, firmware (>= 15.0), firmware (<< 17.3.2)

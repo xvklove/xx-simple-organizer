@@ -3,7 +3,7 @@
 基于 [xiaohuoche1/JBPrefsOrganizer2](https://github.com/xiaohuoche1/JBPrefsOrganizer2) 2.0.9 源码改造的 iOS 设置归类增强插件。
 
 - 包 ID：`com.xx.simpleorganizer`
-- 版本：2.1.0
+- 版本：2.1.1
 - 支持：iOS 15.0–17.3.1，rootless / roothide
 
 ## 功能
