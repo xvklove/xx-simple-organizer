@@ -9,6 +9,8 @@ FOUNDATION_EXPORT NSString *const JBOCatalogNeedsRevalidationNotification;
 FOUNDATION_EXPORT NSString *const JBOStoreDidChangeNotification;
 FOUNDATION_EXPORT NSString *JBOJBPath(NSString *absolutePath);
 FOUNDATION_EXPORT BOOL JBOIsControlsSpecifier(PSSpecifier *specifier);
+FOUNDATION_EXPORT BOOL JBOIsPluginSpecifier(PSSpecifier *specifier);
+FOUNDATION_EXPORT BOOL JBOIsApplicationSpecifier(PSSpecifier *specifier);
 
 @interface JBOItem : NSObject
 @property(nonatomic, copy) NSString *key;

@@ -21,7 +21,9 @@
                 PSListController *host=weakSelf.root;
                 if (!host || !JBOCatalogRootVisible(host)) return;
                 UITableView *table=JBORootTable(host);
-                if (table) JBOQueueControlsReload(host,table,JBOState(host));
+                if (!table) return;
+                JBOPlacementState *state=JBOState(host);
+                if (JBOCatalogReloadNeeded(state)) JBOQueueControlsReload(host,table,state);
             }];
             [self.tokens addObject:token];
         }

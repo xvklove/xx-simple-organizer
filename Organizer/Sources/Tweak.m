@@ -486,12 +486,30 @@ static void JBOInstallEntryFooter(PSListController *root, BOOL returning) {
 
 #import "JBOCatalogUI.h"
 
+static char JBOSpecifierClassKey;
+static int JBOSpecifierClass(PSSpecifier *spec) {
+    NSNumber *cached=objc_getAssociatedObject(spec,&JBOSpecifierClassKey);
+    if (cached) return cached.intValue;
+    int cls=0;
+    if (JBOIsPluginSpecifier(spec)) cls=1;
+    else if (JBOIsApplicationSpecifier(spec)) cls=2;
+    objc_setAssociatedObject(spec,&JBOSpecifierClassKey,@(cls),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return cls;
+}
 static BOOL JBOConcealsRootRow(PSListController *root, NSIndexPath *path) {
     if (!path) return NO;
     PSSpecifier *spec=[root specifierAtIndexPath:path];
+    if (![spec isKindOfClass:PSSpecifier.class]) return NO;
     JBOControls *controls=JBOControls.sharedControls;
-    return (controls.effectivePluginsEnabled && [[JBOCatalog sharedCatalog] isConcealedSpecifier:spec]) ||
-        (controls.effectiveApplicationsEnabled && [[JBOCatalog applicationCatalog] isConcealedSpecifier:spec]);
+    BOOL plugins=controls.effectivePluginsEnabled;
+    BOOL apps=controls.effectiveApplicationsEnabled;
+    if (plugins && [[JBOCatalog sharedCatalog] isConcealedSpecifier:spec]) return YES;
+    if (apps && [[JBOCatalog applicationCatalog] isConcealedSpecifier:spec]) return YES;
+    // PreferenceLoader may append plugin rows after the first catalog capture;
+    // hide them immediately so they never flash before the organizer card.
+    if (!plugins && !apps) return NO;
+    int cls=JBOSpecifierClass(spec);
+    return (plugins && cls==1) || (apps && cls==2);
 }
 // Never query UITableView row counts or section geometry from layout delegates.
 // Use the recorded section; never search native rows inside a sizing delegate.
@@ -526,8 +544,10 @@ static NSMutableArray *(*JBOOrigRootSpecifiers)(id, SEL) = NULL;
 static NSMutableArray *JBOHookedRootSpecifiers(id self, SEL _cmd) {
     NSMutableArray *specs = JBOOrigRootSpecifiers ? JBOOrigRootSpecifiers(self, _cmd) : nil;
     if (NSThread.isMainThread) {
-        JBORecordPlacement(self, specs);
+        // Build the catalog first so the placement state records the current
+        // revisions; otherwise cold start schedules a delayed full reload.
         [[JBOCatalog sharedCatalog] receiveRootSpecifiers:specs owner:(PSListController *)self];
+        JBORecordPlacement(self, specs);
     }
     return specs;
 }

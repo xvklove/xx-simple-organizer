@@ -417,6 +417,41 @@ static NSArray<NSDictionary *> *JBORegistrations(void) {
     }
     return records;
 }
+static NSSet *JBORegisteredBundles(void) {
+    static NSSet *set;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableSet *m=[NSMutableSet set];
+        for (NSDictionary *r in JBORegistrations()) if ([r[@"bundle"] length]) [m addObject:r[@"bundle"]];
+        set=[m copy];
+    });
+    return set;
+}
+
+BOOL JBOIsPluginSpecifier(PSSpecifier *s) {
+    if (![s isKindOfClass:PSSpecifier.class] || s.cellType!=PSLinkCell) return NO;
+    if (JBOIsControlsSpecifier(s)) return YES;
+    NSString *bundle=JBOBundleName(s);
+    if ([bundle isEqual:@"POPreferences"] || [bundle hasPrefix:@"JBPrefsOrganizer"]) return NO;
+    if (JBOIsTweak(s, JBORegisteredBundles())) return YES;
+    NSString *alternate=JBOString([s propertyForKey:@"pl_alt_plist_name"]);
+    id rawSource=[s propertyForKey:@"pl_bundle"];
+    NSString *source=[rawSource isKindOfClass:NSBundle.class] ? [rawSource bundlePath] : JBOString(rawSource);
+    if (alternate.length && source.length) {
+        NSString *norm=source.stringByStandardizingPath;
+        for (NSString *base in @[JBOJBPath(@"/Library/PreferenceLoader/Preferences"),@"/Library/PreferenceLoader/Preferences"]) {
+            if ([norm hasPrefix:base.stringByStandardizingPath]) return YES;
+        }
+    }
+    return NO;
+}
+
+BOOL JBOIsApplicationSpecifier(PSSpecifier *s) {
+    if (![s isKindOfClass:PSSpecifier.class] || s.cellType!=PSLinkCell) return NO;
+    if (JBOIsControlsSpecifier(s)) return NO;
+    return JBOApplicationID(s).length > 0;
+}
+
 @implementation JBOCatalog
 + (instancetype)applicationCatalog {
     static JBOCatalog *c; static dispatch_once_t once;
