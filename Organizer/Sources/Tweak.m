@@ -330,7 +330,9 @@ static JBOHeader *JBOEntryCardForTable(UITableView *table,id target,JBOPlacement
         CGFloat l=MAX(safe.left,table.layoutMargins.left),r=MAX(safe.right,table.layoutMargins.right);
         if (l<8 || r<8 || l+r>width-155) { l=safe.left+16; r=safe.right+16; }
         CGFloat pad=MIN(20,MAX(16,MIN(l,r)));
-        JBOFit initial={l,r,pad,pad+45,table.rowHeight>=44 && table.rowHeight<=90 ? table.rowHeight : 44};
+        CGFloat fallbackRow = NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 17 ? 45.0 : 44.0;
+        CGFloat rowH = (table.rowHeight>=44 && table.rowHeight<=90) ? table.rowHeight : fallbackRow;
+        JBOFit initial={l,r,pad,pad+44,rowH};
         card.fit=initial; [card setNeedsLayout];
     }
     if (card.tableWidth!=width || !UIEdgeInsetsEqualToEdgeInsets(card.entryInsets,safe)) {
