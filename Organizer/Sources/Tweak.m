@@ -1207,6 +1207,21 @@ static void JBOInvalidatePasswordCache(void);
 static void JBOPrewarmQRForCurrentNetwork(void);
 static void JBOResetQRPrewarm(void);
 
+static void JBOWalkForWiFiCells(UIView *view, Class cellClass) {
+    if (!view) return;
+    if ([view isKindOfClass:cellClass]) [view setNeedsLayout];
+    for (UIView *sub in view.subviews) JBOWalkForWiFiCells(sub, cellClass);
+}
+
+static void JBORefreshVisibleWiFiCells(void) {
+    if (!NSThread.isMainThread) return;
+    Class cellClass = objc_getClass("WFNetworkListCell");
+    if (!cellClass) return;
+    for (UIWindow *window in UIApplication.sharedApplication.windows) {
+        JBOWalkForWiFiCells(window, cellClass);
+    }
+}
+
 static void JBOUpdateWiFiFromNetwork(id network) {
     NSString *ssid = nil;
     NSString *prefix = nil;
@@ -1235,6 +1250,7 @@ static void JBOUpdateWiFiFromNetwork(id network) {
         JBORefreshWiFiPasswordsAsync(NO);
         JBOPrewarmQRForCurrentNetwork();
     }
+    JBORefreshVisibleWiFiCells();
 }
 
 static void JBORefreshWiFiPasswordsAsync(BOOL force) {
@@ -1615,6 +1631,19 @@ static void JBOUpdateSmallQRForCell(id cell) {
     BOOL isCurrent = [objc_getAssociatedObject(cell, &JBOCellIsCurrentKey) boolValue];
     NSString *prefix = objc_getAssociatedObject(cell, &JBOCellPrefixKey);
     if (![prefix isKindOfClass:NSString.class]) prefix = nil;
+    if (enabled && !isCurrent && JBOWiFiCurrentSSID.length) {
+        NSString *title = nil;
+        @try { if ([cell respondsToSelector:@selector(title)]) title = [(JBOWFNetworkListCell *)cell title]; } @catch (NSException *e) {}
+        if (!title.length) { @try { title = c.textLabel.text; } @catch (NSException *e) {} }
+        if (title.length && [title isEqualToString:JBOWiFiCurrentSSID]) {
+            isCurrent = YES;
+            objc_setAssociatedObject(cell, &JBOCellIsCurrentKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (!prefix.length) {
+                prefix = JBOWiFiPrefix;
+                if (prefix.length) objc_setAssociatedObject(cell, &JBOCellPrefixKey, prefix, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+        }
+    }
 
     UIView *signal = objc_getAssociatedObject(cell, &JBOCellSignalViewKey);
     if (signal && !signal.superview) signal = nil;
