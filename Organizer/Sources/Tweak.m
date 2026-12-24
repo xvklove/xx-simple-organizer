@@ -1054,8 +1054,12 @@ static NSString *JBOWiFiGenerationString(id network, unsigned int phy, unsigned 
     return nil;
 }
 
+static char JBONetworkPrefixKey;
 static NSString *JBOPrefixForNetwork(id network) {
     if (!network) return nil;
+    id cached = objc_getAssociatedObject(network, &JBONetworkPrefixKey);
+    if (cached) return cached == NSNull.null ? nil : (NSString *)cached;
+    NSString *result = nil;
     @try {
         unsigned int phy = 0;
         if ([network respondsToSelector:@selector(phyMode)]) phy = [(JBOWFNetworkScanRecord *)network phyMode];
@@ -1076,10 +1080,12 @@ static NSString *JBOPrefixForNetwork(id network) {
             if (zh) [p appendFormat:@"信道%llu", chNum];
             else [p appendFormat:@"Ch %llu", chNum];
         }
-        return p.length ? p : nil;
+        result = p.length ? [p copy] : nil;
     } @catch (NSException *e) {
-        return nil;
+        result = nil;
     }
+    objc_setAssociatedObject(network, &JBONetworkPrefixKey, result ?: NSNull.null, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return result;
 }
 
 static void JBORefreshWiFiPasswordsAsync(BOOL force);
@@ -1142,11 +1148,23 @@ static NSString *JBOWiFiPasswordsPath(void) {
     return @"/var/mobile/Library/Application Support/com.xx.simpleorganizer/wifi_passwords.plist";
 }
 
+static NSDictionary *JBOPasswordCache = nil;
+static NSTimeInterval JBOPasswordCacheTime = 0;
+
+static void JBOInvalidatePasswordCache(void) {
+    JBOPasswordCache = nil;
+    JBOPasswordCacheTime = 0;
+}
+
 static NSString *JBOWiFiPasswordForSSID(NSString *ssid) {
     if (!ssid.length) return nil;
-    NSDictionary *cache = [NSDictionary dictionaryWithContentsOfFile:JBOWiFiPasswordsPath()];
-    if (![cache isKindOfClass:NSDictionary.class]) return nil;
-    id value = cache[ssid];
+    NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+    if (!JBOPasswordCache || now - JBOPasswordCacheTime > 2.0) {
+        JBOPasswordCache = [NSDictionary dictionaryWithContentsOfFile:JBOWiFiPasswordsPath()];
+        JBOPasswordCacheTime = now;
+    }
+    if (![JBOPasswordCache isKindOfClass:NSDictionary.class]) return nil;
+    id value = JBOPasswordCache[ssid];
     return [value isKindOfClass:NSString.class] ? value : nil;
 }
 
@@ -1192,6 +1210,12 @@ static NSString *JBOQRPayload(NSString *ssid, NSString *password, NSInteger secu
 
 static UIImage *JBOQRImageForPayload(NSString *payload, CGFloat size) {
     if (!payload.length || size < 4) return nil;
+    static NSCache *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 32; });
+    NSString *cacheKey = [NSString stringWithFormat:@"%.0f|%@", size, payload];
+    UIImage *cachedImage = [cache objectForKey:cacheKey];
+    if (cachedImage) return cachedImage;
     NSData *data = [payload dataUsingEncoding:NSUTF8StringEncoding];
     CIFilter *filter = [CIFilter filterWithName:@"CIQRCodeGenerator"];
     if (!filter) return nil;
@@ -1213,6 +1237,7 @@ static UIImage *JBOQRImageForPayload(NSString *payload, CGFloat size) {
         CGContextSetInterpolationQuality(ctx.CGContext, kCGInterpolationNone);
         [raw drawInRect:CGRectMake(pad, pad, side, side)];
     }];
+    if (image) [cache setObject:image forKey:cacheKey];
     return image;
 }
 
@@ -1338,6 +1363,7 @@ static UIImage *JBOQRImageForPayload(NSString *payload, CGFloat size) {
         NSString *pass = JBOWiFiPasswordForSSID(ssid);
         if (!pass.length && mode != 0) {
             JBOSpawnWiFiHelperDumpSync();
+            JBOInvalidatePasswordCache();
             pass = JBOWiFiPasswordForSSID(ssid);
         }
         NSString *finalPass = pass ?: @"";
@@ -1364,6 +1390,9 @@ static const NSInteger JBOSmallQRButtonTag = 0x4A51;
 static const NSInteger JBOSmallPrefixLabelTag = 0x4A52;
 static char JBOCellIsCurrentKey;
 static char JBOCellPrefixKey;
+static char JBOCellSignalViewKey;
+static char JBOCellLockViewKey;
+static char JBOCellNameViewKey;
 
 static void JBOUpdateSmallQRForCell(id cell) {
     if (![cell isKindOfClass:UITableViewCell.class] || !NSThread.isMainThread) return;
@@ -1373,17 +1402,29 @@ static void JBOUpdateSmallQRForCell(id cell) {
     NSString *prefix = objc_getAssociatedObject(cell, &JBOCellPrefixKey);
     if (![prefix isKindOfClass:NSString.class]) prefix = nil;
 
-    UIView *signal = nil;
-    for (NSString *key in @[@"signalImageView", @"_signalImageView", @"_barsImageView", @"signalView", @"_wifiImageView"]) {
-        @try { id v = [cell valueForKey:key]; if ([v isKindOfClass:UIView.class]) { signal = (UIView *)v; break; } } @catch (NSException *e) {}
+    UIView *signal = objc_getAssociatedObject(cell, &JBOCellSignalViewKey);
+    if (signal && !signal.superview) signal = nil;
+    if (!signal) {
+        for (NSString *key in @[@"signalImageView", @"_signalImageView", @"_barsImageView", @"signalView", @"_wifiImageView"]) {
+            @try { id v = [cell valueForKey:key]; if ([v isKindOfClass:UIView.class]) { signal = (UIView *)v; break; } } @catch (NSException *e) {}
+        }
+        if (signal) objc_setAssociatedObject(cell, &JBOCellSignalViewKey, signal, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    UIView *lock = nil;
-    for (NSString *key in @[@"lockImageView", @"_lockImageView", @"_lockView", @"_secureImageView", @"_lockIconView"]) {
-        @try { id v = [cell valueForKey:key]; if ([v isKindOfClass:UIView.class]) { lock = (UIView *)v; break; } } @catch (NSException *e) {}
+    UIView *lock = objc_getAssociatedObject(cell, &JBOCellLockViewKey);
+    if (lock && !lock.superview) lock = nil;
+    if (!lock) {
+        for (NSString *key in @[@"lockImageView", @"_lockImageView", @"_lockView", @"_secureImageView", @"_lockIconView"]) {
+            @try { id v = [cell valueForKey:key]; if ([v isKindOfClass:UIView.class]) { lock = (UIView *)v; break; } } @catch (NSException *e) {}
+        }
+        if (lock) objc_setAssociatedObject(cell, &JBOCellLockViewKey, lock, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    UIView *nameView = nil;
-    for (NSString *key in @[@"nameLabel", @"_nameLabel"]) {
-        @try { id v = [cell valueForKey:key]; if ([v isKindOfClass:UIView.class]) { nameView = (UIView *)v; break; } } @catch (NSException *e) {}
+    UIView *nameView = objc_getAssociatedObject(cell, &JBOCellNameViewKey);
+    if (nameView && !nameView.superview) nameView = nil;
+    if (!nameView) {
+        for (NSString *key in @[@"nameLabel", @"_nameLabel"]) {
+            @try { id v = [cell valueForKey:key]; if ([v isKindOfClass:UIView.class]) { nameView = (UIView *)v; break; } } @catch (NSException *e) {}
+        }
+        if (nameView) objc_setAssociatedObject(cell, &JBOCellNameViewKey, nameView, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
     CGFloat w = c.contentView.bounds.size.width;
@@ -1474,6 +1515,9 @@ static void JBOUpdateSmallQRForCell(id cell) {
 
     NSString *pass = JBOWiFiPasswordForSSID(JBOWiFiCurrentSSID);
     NSInteger mode = JBOWiFiSecurityMode;
+    NSString *stateKey = [NSString stringWithFormat:@"%@|%@|%ld|%.0f", JBOWiFiCurrentSSID, pass ?: @"", (long)mode, qr];
+    if (button.imageView.image && [button.accessibilityIdentifier isEqualToString:stateKey]) return;
+    button.accessibilityIdentifier = stateKey;
     UIImage *image = nil;
     if (pass.length || mode == 0) {
         image = JBOQRImageForPayload(JBOQRPayload(JBOWiFiCurrentSSID, pass ?: @"", mode), qr);
@@ -1501,11 +1545,19 @@ static void JBOHookedCellSetTitle(id self, SEL _cmd, NSString *title) {
         BOOL enabled = NSThread.isMainThread && JBOControls.sharedControls.wifiInfoEnabled;
         BOOL current = enabled && [title isKindOfClass:NSString.class] && title.length &&
             JBOWiFiCurrentSSID.length && [title isEqualToString:JBOWiFiCurrentSSID];
-        objc_setAssociatedObject(self, &JBOCellIsCurrentKey, @(current), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        if (current && JBOWiFiPrefix.length) {
-            objc_setAssociatedObject(self, &JBOCellPrefixKey, JBOWiFiPrefix, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        BOOL oldCurrent = [objc_getAssociatedObject(self, &JBOCellIsCurrentKey) boolValue];
+        BOOL changed = (oldCurrent != current);
+        if (changed) {
+            objc_setAssociatedObject(self, &JBOCellIsCurrentKey, @(current), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
-        [self setNeedsLayout];
+        if (current && JBOWiFiPrefix.length) {
+            NSString *oldPrefix = objc_getAssociatedObject(self, &JBOCellPrefixKey);
+            if (![oldPrefix isEqualToString:JBOWiFiPrefix]) {
+                objc_setAssociatedObject(self, &JBOCellPrefixKey, JBOWiFiPrefix, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                changed = YES;
+            }
+        }
+        if (changed) [self setNeedsLayout];
     } @catch (NSException *e) {}
 }
 
