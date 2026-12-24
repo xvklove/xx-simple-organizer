@@ -322,7 +322,7 @@ static UIColor *JBOSettingsAccent(void) {
     if (path.section==0) return 144;
     if (path.section==1) return 76;
     if (path.section==2) return 98;
-    return 64;
+    return 92;
 }
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section { return section==0 ? 8 : 24; }
 - (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section {
@@ -418,7 +418,7 @@ static UIColor *JBOSettingsAccent(void) {
     if (path.section==3) {
         JBOGlassCell *cell=[self jboCellForTable:table edge:JBOGlassEdgeSingle];
         cell.titleLabel.text=@"版本";
-        cell.subtitleLabel.text=@"点击前往 GitHub 查看更新";
+        cell.subtitleLabel.text=@"更新：github.com/xvklove/xx-simple-organizer\n源码基于 xiaohuoche1/JBPrefsOrganizer2";
         cell.pillLabel.text=@"2.1.0";
         cell.pillLabel.textColor=JBONeonCyan();
         cell.pillLabel.backgroundColor=[JBONeonCyan() colorWithAlphaComponent:0.10];
@@ -485,7 +485,7 @@ static UIColor *JBOSettingsAccent(void) {
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     [table deselectRowAtIndexPath:path animated:YES];
     if (path.section!=3) return;
-    NSURL *url=[NSURL URLWithString:@"https://github.com/xiaohuoche1/JBPrefsOrganizer2/releases"];
+    NSURL *url=[NSURL URLWithString:@"https://github.com/xvklove/xx-simple-organizer/releases"];
     if (url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
 }
 - (void)jboSwitchChanged:(UISwitch *)toggle {
